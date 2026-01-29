@@ -1,0 +1,33 @@
+{
+  "network": "ganache",
+  "chainId": 1337,
+  "currentBlock": 4,
+  "accounts": {
+    "admin": "0x3163A00111011af736dC11C253C854BEEd3768ac",
+    "patient": "0xE72D820147576dBD3C4E5b806e4195654C4557dA",
+    "doctor": "0x31f29a8490C37b3AB3831a9CE8c8964482D79668"
+  },
+  "transactions": {
+    "patientRecord": {
+      "hash": "0x299c71c7cba851779bf0928af5a7ebadb577e90fbaa651f5a0cd7c1fc483a39a",
+      "block": 2,
+      "gasUsed": "21688"
+    },
+    "doctorAuth": {
+      "hash": "0xd738f85fe3f0ac5cb5f897f88d4af332f9ed95282250adebeb52fa2de1e2664b",
+      "block": 3,
+      "gasUsed": "21864"
+    },
+    "organDonation": {
+      "hash": "0x403d33e197f9cfe4b1d8d0a724cfa47e13d4f3c2f4e620361505a47f1649a7fa",
+      "block": 4,
+      "gasUsed": "21528"
+    }
+  },
+  "balances": {
+    "admin": "99.8969581726627956",
+    "patient": "100.087962950510436208",
+    "doctor": "100.015"
+  },
+  "timestamp": "2025-10-12T18:37:46.705Z"
+}

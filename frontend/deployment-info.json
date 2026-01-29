@@ -1,0 +1,9 @@
+{
+  "network": "ganache",
+  "chainId": 1337,
+  "deployerAddress": "0x3163A00111011af736dC11C253C854BEEd3768ac",
+  "testTransaction": "0xf47abc272e2c9f9e1e696c667852e4bb65faf8874a142fb9e3bd66d4f1feb62e",
+  "blockNumber": 1,
+  "gasUsed": "21000",
+  "timestamp": "2025-10-12T18:36:31.839Z"
+}

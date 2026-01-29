@@ -1,0 +1,7 @@
+{
+  "scripts": {
+    "setup": "npm install && echo 'Setup complete! Now run: npm run compile && npm run deploy:ganache'",
+    "clean": "rm -rf build/ && rm -rf node_modules/",
+    "reinstall": "npm run clean && npm install"
+  }
+}

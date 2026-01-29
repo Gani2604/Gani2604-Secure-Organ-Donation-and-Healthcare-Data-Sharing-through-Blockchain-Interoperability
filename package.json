@@ -1,0 +1,44 @@
+{
+  "name": "medlink-blockchain",
+  "version": "1.0.0",
+  "description": "MedLink: Secure Organ Donation and Healthcare Data Sharing through Blockchain Interoperability",
+  "main": "truffle-config.js",
+  "scripts": {
+    "compile": "truffle compile",
+    "migrate": "truffle migrate",
+    "test": "truffle test",
+    "deploy:ganache-gui": "truffle migrate --network ganache_gui --reset",
+    "deploy:ganache-cli": "truffle migrate --network ganache --reset",
+    "deploy:ganache": "truffle migrate --network development --reset",
+    "deploy:sepolia": "truffle migrate --network sepolia",
+    "console:ganache-gui": "truffle console --network ganache_gui",
+    "console:ganache-cli": "truffle console --network ganache",
+    "console": "truffle console",
+    "start:ganache": "ganache-cli --networkId 5777 --port 8545 --accounts 10 --defaultBalanceEther 100 --gasLimit 6721975 --gasPrice 20000000000 --deterministic --verbose",
+    "verify:deployment": "truffle exec scripts/verify-deployment.js --network ganache_gui",
+    "test:transactions": "truffle exec scripts/test-transactions.js --network ganache_gui",
+    "full:setup": "npm run deploy:ganache-gui && npm run verify:deployment && npm run test:transactions"
+  },
+  "keywords": [
+    "blockchain",
+    "organ-donation",
+    "healthcare",
+    "ethereum",
+    "smart-contracts",
+    "solidity"
+  ],
+  "author": "MedLink Development Team",
+  "license": "MIT",
+  "dependencies": {
+    "@openzeppelin/contracts": "^4.9.3",
+    "@truffle/hdwallet-provider": "^2.1.15"
+  },
+  "devDependencies": {
+    "@openzeppelin/test-helpers": "^0.5.16",
+    "chai": "^4.3.8",
+    "ganache": "^7.9.1",
+    "mocha": "^10.2.0",
+    "truffle": "^5.11.5",
+    "web3": "^4.2.0"
+  }
+}
