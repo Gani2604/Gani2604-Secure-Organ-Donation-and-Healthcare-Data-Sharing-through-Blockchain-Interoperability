@@ -7,12 +7,27 @@ import { BlockchainService } from '../utils/blockchain';
 import { BloodType, OrganType, DonorStatus } from '../config/constants';
 import { NotificationService } from '../services/notificationService';
 import { DonorPledge } from '../models/DonorPledge';
+import { emailService } from '../services/email';
 import { websocketService } from '../services/websocket';
 
 const router = express.Router();
 
 // Use dev auth bypass in development mode
 const authMiddleware = process.env.NODE_ENV === 'development' ? devAuthBypass : authenticate;
+
+const looksLikeEmail = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length > 3 && trimmed.includes('@') && !trimmed.includes(' ');
+};
+
+const getAdminNotificationEmail = (): string | null => {
+  const explicit = process.env.ADMIN_NOTIFICATION_EMAIL;
+  if (looksLikeEmail(explicit)) return explicit;
+  const fallback = process.env.SMTP_USER;
+  if (looksLikeEmail(fallback)) return fallback;
+  return null;
+};
 
 // Helper: Map blood type enum to human-readable string
 const bloodTypeToString = (bloodType: BloodType | number): string => {
@@ -71,7 +86,9 @@ router.post('/pledge', authMiddleware, upload.single('file'), async (req, res) =
       organsToDonate,
       medicalHistory,
       emergencyContact,
-      donorAddress
+      donorAddress,
+      txHash: clientTxHashRaw,
+      gasUsed: clientGasUsedRaw
     } = req.body;
 
     console.log('📥 Received pledge request:', { fullName, age, bloodType, organsToDonate, donorAddress });
@@ -142,48 +159,58 @@ router.post('/pledge', authMiddleware, upload.single('file'), async (req, res) =
       }
     }
 
-    // Register donor on blockchain - REAL TRANSACTION
-    let txHash;
-    let gasUsed = '0';
-    
-    try {
-      console.log('🔗 Attempting blockchain transaction...');
-      
-      // Convert organ strings to OrganType enum
-      const organTypeMap: Record<string, any> = {
-        'HEART': 0, 'LIVER': 1, 'KIDNEY': 2, 'LUNGS': 3, 'LUNG': 3, 'PANCREAS': 4
-      };
-      const organEnums = organArray.map(organ => organTypeMap[organ] ?? 0);
-      
-      // Create medical history hash
-      const medicalHistoryHash = crypto
-        .createHash('sha256')
-        .update(medicalHistory || 'No significant medical history')
-        .digest('hex');
-      
-      // Call smart contract to register donor
-      const blockchainResult = await BlockchainService.registerDonorOnChain({
-        name: fullName,
-        age: parseInt(age),
-        bloodType: bloodType as BloodType,
-        organs: organEnums,  // Pass array of organ enums
-        medicalHistoryHash: medicalHistoryHash
-      });
-      
-      txHash = blockchainResult.txHash;
-      gasUsed = blockchainResult.gasUsed;
-      
-      console.log(`✅ Blockchain transaction successful!`);
+    // If frontend provided a txHash (MetaMask-signed), skip server-side signing to avoid duplicate on-chain pledges.
+    const clientTxHash = typeof clientTxHashRaw === 'string' ? clientTxHashRaw.trim() : '';
+    const clientGasUsed = typeof clientGasUsedRaw === 'string' ? clientGasUsedRaw.trim() : '';
+    const looksLikeTxHash = (value: string) => /^0x[a-fA-F0-9]{64}$/.test(value);
+
+    let txHash: string | undefined = looksLikeTxHash(clientTxHash) ? clientTxHash : undefined;
+    let gasUsed = clientGasUsed || '0';
+
+    if (txHash) {
+      console.log('✅ Using client-provided MetaMask transaction hash for donor pledge');
       console.log(`   TX Hash: ${txHash}`);
-      console.log(`   Gas Used: ${gasUsed}`);
-      
-    } catch (blockchainError: any) {
-      console.error('❌ Blockchain transaction failed:', blockchainError.message);
-      return res.status(500).json({
-        success: false,
-        error: 'Blockchain transaction failed. Please ensure Ganache is running and contracts are deployed.',
-        details: blockchainError.message
-      });
+      if (gasUsed && gasUsed !== '0') console.log(`   Gas Used: ${gasUsed}`);
+    } else {
+      // Register donor on blockchain - REAL TRANSACTION (server-signed fallback)
+      try {
+        console.log('🔗 Attempting blockchain transaction...');
+
+        // Convert organ strings to OrganType enum
+        const organTypeMap: Record<string, any> = {
+          'HEART': 0, 'LIVER': 1, 'KIDNEY': 2, 'LUNGS': 3, 'LUNG': 3, 'PANCREAS': 4
+        };
+        const organEnums = organArray.map(organ => organTypeMap[organ] ?? 0);
+
+        // Create medical history hash (simple SHA256 string)
+        const medicalHistoryHashForChain = crypto
+          .createHash('sha256')
+          .update(medicalHistory || 'No significant medical history')
+          .digest('hex');
+
+        // Call smart contract to register donor
+        const blockchainResult = await BlockchainService.registerDonorOnChain({
+          name: fullName,
+          age: parseInt(age),
+          bloodType: bloodType as BloodType,
+          organs: organEnums, // Pass array of organ enums
+          medicalHistoryHash: medicalHistoryHashForChain
+        });
+
+        txHash = blockchainResult.txHash;
+        gasUsed = blockchainResult.gasUsed;
+
+        console.log(`✅ Blockchain transaction successful!`);
+        console.log(`   TX Hash: ${txHash}`);
+        console.log(`   Gas Used: ${gasUsed}`);
+      } catch (blockchainError: any) {
+        console.error('❌ Blockchain transaction failed:', blockchainError.message);
+        return res.status(500).json({
+          success: false,
+          error: 'Blockchain transaction failed. Please ensure Ganache is running and contracts are deployed.',
+          details: blockchainError.message
+        });
+      }
     }
 
     // Map blood type string to enum number
@@ -291,6 +318,57 @@ router.post('/pledge', authMiddleware, upload.single('file'), async (req, res) =
       console.error('⚠️ Failed to emit WebSocket event:', wsError);
     }
 
+    // Email notifications (primary): notify admin that a new pledge exists
+    try {
+      const adminEmail = getAdminNotificationEmail();
+      if (adminEmail) {
+        const subject = `New Donor Pledge: ${donorPledge.name} (${bloodTypeToString(donorPledge.bloodType)})`;
+        const organsLabel = donorPledge.organs.map(o => organTypeToString(o)).join(', ');
+        const html = `
+          <html>
+            <body style="font-family: Arial, sans-serif; padding: 16px;">
+              <h2 style="margin: 0 0 12px 0;">New Donor Pledge Submitted</h2>
+              <p style="margin: 0 0 8px 0;"><strong>Pledge ID:</strong> ${String(donorPledge._id)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Donor:</strong> ${donorPledge.name} (${donorPledge.donorAddress})</p>
+              <p style="margin: 0 0 8px 0;"><strong>Registered By:</strong> ${donorPledge.registeredBy || donorPledge.donorAddress}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Relation:</strong> ${donorPledge.relation || 'self'}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Blood Type:</strong> ${bloodTypeToString(donorPledge.bloodType)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Organs:</strong> ${organsLabel}</p>
+              <p style="margin: 0; color: #666; font-size: 12px;">Created at: ${donorPledge.createdAt?.toISOString?.() ?? new Date().toISOString()}</p>
+            </body>
+          </html>
+        `;
+        await emailService.sendCustomEmail(adminEmail, subject, html);
+      }
+    } catch (emailError) {
+      console.warn('⚠️ Failed to send admin pledge email:', emailError);
+    }
+
+    // Optional: email the donor/emergency contact if they provided an email
+    try {
+      const recipientEmail = (emergencyContactObj as any)?.email || donorPledge.contactInfo;
+      if (looksLikeEmail(recipientEmail)) {
+        const organsLabel = donorPledge.organs.map(o => organTypeToString(o)).join(', ');
+        const subject = 'Donor Pledge Submitted - MedLink';
+        const html = `
+          <html>
+            <body style="font-family: Arial, sans-serif; padding: 16px;">
+              <h2 style="margin: 0 0 12px 0;">Donor pledge submitted</h2>
+              <p style="margin: 0 0 8px 0;">Your pledge has been submitted for review by the admin team.</p>
+              <p style="margin: 0 0 8px 0;"><strong>Pledge ID:</strong> ${String(donorPledge._id)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Name:</strong> ${donorPledge.name}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Blood Type:</strong> ${bloodTypeToString(donorPledge.bloodType)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Organs:</strong> ${organsLabel}</p>
+              <p style="margin: 0; color: #666; font-size: 12px;">You will receive an email once approved.</p>
+            </body>
+          </html>
+        `;
+        await emailService.sendCustomEmail(recipientEmail, subject, html);
+      }
+    } catch (emailError) {
+      console.warn('⚠️ Failed to send pledge confirmation email:', emailError);
+    }
+
     // Create notification for donor
     try {
       await NotificationService.notifyDonorPledge({
@@ -343,74 +421,70 @@ router.get('/my-pledge/:walletAddress', authMiddleware, async (req, res) => {
       });
     }
     
-    console.log(`🔍 Fetching pledge for wallet: ${walletAddress}`);
+    console.log(`🔍 Fetching ALL pledges for wallet: ${walletAddress}`);
     
-    // Query MongoDB instead of in-memory array
-    const pledge = await DonorPledge.findOne({
+    // Query MongoDB for ALL pledges from this wallet (not just one)
+    const pledges = await DonorPledge.find({
       donorAddress: walletAddress.toLowerCase()
-    });
+    }).sort({ createdAt: -1 }); // Sort by newest first
 
-    console.log(`📊 Query result:`, pledge ? `Found pledge ${pledge._id}` : 'No pledge found');
+    console.log(`📊 Query result: Found ${pledges.length} pledge(s)`);
 
-    if (!pledge) {
+    if (pledges.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'No pledge found for this wallet address',
-        data: null
+        message: 'No pledges found for this wallet address',
+        data: []
       });
     }
 
-    console.log(`📋 Pledge details:`, {
-      _id: pledge._id,
-      bloodType: pledge.bloodType,
-      bloodTypeString: bloodTypeToString(pledge.bloodType),
-      organs: pledge.organs,
-      organsArray: Array.isArray(pledge.organs),
-      status: pledge.status
+    // Convert all pledges to response format
+    const pledgesData = pledges.map(pledge => {
+      console.log(`📋 Processing pledge:`, {
+        _id: pledge._id,
+        name: pledge.name,
+        status: pledge.status,
+        bloodType: pledge.bloodType,
+        organs: pledge.organs
+      });
+
+      // Convert organs to strings
+      const convertedOrgans = Array.isArray(pledge.organs) 
+        ? pledge.organs.map(organ => organTypeToString(organ))
+        : [];
+
+      return {
+        pledgeId: pledge._id,
+        donorId: pledge._id,
+        donorAddress: pledge.donorAddress,
+        name: pledge.name,
+        age: pledge.age,
+        bloodType: bloodTypeToString(pledge.bloodType),
+        organs: convertedOrgans,
+        status: pledge.status,
+        txHash: pledge.blockchainTxHash,
+        createdAt: pledge.createdAt,
+        verifiedAt: pledge.verifiedAt,
+        verificationDate: pledge.verifiedAt,
+        verifiedBy: pledge.verifiedBy,
+        verificationNotes: pledge.verificationNotes,
+        rejectionReason: pledge.verificationNotes, // Add rejection reason explicitly
+        isActive: pledge.status === DonorStatus.VERIFIED || pledge.status === DonorStatus.ACTIVE
+      };
     });
-
-    // Convert organs to strings BEFORE constructing response
-    const convertedOrgans = Array.isArray(pledge.organs) 
-      ? pledge.organs.map(organ => {
-          const converted = organTypeToString(organ);
-          console.log(`   Converting organ ${organ} → "${converted}"`);
-          return converted;
-        })
-      : [];
     
-    console.log(`✅ Final converted organs:`, convertedOrgans);
-
-    // Return pledge data with human-readable formats
-    const responseData = {
-      pledgeId: pledge._id,
-      donorId: pledge._id, // Add donorId for compatibility
-      donorAddress: pledge.donorAddress,
-      name: pledge.name,
-      age: pledge.age,
-      bloodType: bloodTypeToString(pledge.bloodType), // Convert enum to "O+", "A-", etc.
-      organs: convertedOrgans, // Use pre-converted array
-      status: pledge.status,
-      txHash: pledge.blockchainTxHash,
-      createdAt: pledge.createdAt,
-      verifiedAt: pledge.verifiedAt,
-      verificationDate: pledge.verifiedAt, // Add for frontend compatibility
-      verifiedBy: pledge.verifiedBy,
-      verificationNotes: pledge.verificationNotes, // Add rejection reason
-      isActive: pledge.status === DonorStatus.VERIFIED || pledge.status === DonorStatus.ACTIVE
-    };
-    
-    console.log(`📤 Sending response:`, JSON.stringify(responseData, null, 2));
+    console.log(`📤 Sending ${pledgesData.length} pledge(s)`);
     
     return res.json({
       success: true,
-      data: responseData
+      data: pledgesData // Return array of all pledges
     });
 
   } catch (error: any) {
-    console.error('❌ Error fetching pledge:', error);
+    console.error('❌ Error fetching pledges:', error);
     return res.status(500).json({
       success: false,
-      message: 'Failed to fetch pledge',
+      message: 'Failed to fetch pledges',
       error: error.message
     });
   }

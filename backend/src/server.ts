@@ -1,6 +1,11 @@
 // Load environment variables FIRST
 import dotenv from 'dotenv';
-dotenv.config();
+import path from 'path';
+
+// Always load the backend-local .env, regardless of where the process is launched from.
+// - When running via ts-node-dev: __dirname === <repo>/backend/src
+// - When running compiled dist:  __dirname === <repo>/backend/dist
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 import express from 'express';
 import cors from 'cors';
@@ -35,15 +40,20 @@ import donorRoutes from './routes/donors';
 import requestRoutes from './routes/requests';
 import ehrRoutes from './routes/ehr';
 import zkpRoutes from './routes/zkp';
+import zkpPatientDoctorRoutes from './routes/zkp-patient-doctor.routes';
 import fhirRoutes from './routes/fhir';
 import adminRoutes from './routes/admin';
 import matchRoutes from './routes/match';
 import txRoutes from './routes/tx';
 import profileRoutes from './routes/profile';
 import notificationRoutes from './routes/notifications';
+import patientRoutes from './routes/patient';
 import doctorRoutes from './routes/doctor';
 import allocationsRoutes from './routes/allocations';
 import notesRoutes from './routes/notes';
+import interHospitalRoutes from './routes/interHospitalRoutes';
+import interHospitalZKPRoutes from './routes/inter-hospital.routes'; // Situation 1
+import publicRoutes from './routes/public';
 
 /**
  * MedLink Backend API Server
@@ -88,8 +98,9 @@ class MedLinkServer {
     this.app.use(rateLimiter);
 
     // Body parsing
-    this.app.use(express.json({ limit: '10mb' }));
-    this.app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+    // Note: EHR transfer can include base64 payloads; keep a reasonable limit.
+    this.app.use(express.json({ limit: '25mb' }));
+    this.app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
     // Data sanitization
     this.app.use(sanitizeData);
@@ -127,13 +138,18 @@ class MedLinkServer {
     this.app.use('/api/match', matchRoutes);
     this.app.use('/api/tx', txRoutes);
     this.app.use('/api/zkp', zkpRoutes);
+    this.app.use('/api/zkp-patient-doctor', zkpPatientDoctorRoutes); // Situation 2
     this.app.use('/api/fhir', fhirRoutes);
     this.app.use('/api/admin', adminRoutes);
+    this.app.use('/api/public', publicRoutes);
     this.app.use('/api/profile', profileRoutes);
     this.app.use('/api/notifications', notificationRoutes);
+    this.app.use('/api/patient', patientRoutes);
     this.app.use('/api/doctor', doctorRoutes);
     this.app.use('/api/allocations', allocationsRoutes);
     this.app.use('/api/notes', notesRoutes);
+    this.app.use('/api/interhospital', interHospitalRoutes);
+    this.app.use('/api/inter-hospital', interHospitalZKPRoutes); // Situation 1: Hospital A ↔ Hospital B
 
     // API documentation endpoint
     this.app.get('/api', this.apiInfo.bind(this));
@@ -289,6 +305,25 @@ class MedLinkServer {
     try {
       // Initialize connections
       await this.initializeConnections();
+
+      // Handle listen errors (e.g., port already in use)
+      this.httpServer.once('error', (err: any) => {
+        const code = err?.code;
+        if (code === 'EADDRINUSE') {
+          logger.error(`❌ Port ${this.port} is already in use (EADDRINUSE).`);
+          logger.error(`   Tip: stop the other process or set PORT to a different value (e.g., PORT=${this.port + 1}).`);
+        } else if (code === 'EACCES') {
+          logger.error(`❌ Permission denied binding to port ${this.port} (EACCES).`);
+          logger.error('   Tip: use a port > 1024 or run with appropriate privileges.');
+        } else {
+          logger.error('❌ HTTP server error:', err);
+        }
+
+        // Best-effort cleanup before exiting
+        try { websocketService.shutdown(); } catch {}
+        dbConfig.disconnect().catch(() => undefined);
+        process.exit(1);
+      });
 
       // Start HTTP server with WebSocket support
       this.httpServer.listen(this.port, () => {

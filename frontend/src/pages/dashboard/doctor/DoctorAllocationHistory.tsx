@@ -38,22 +38,41 @@ export default function DoctorAllocationHistory() {
   const fetchAllocations = async () => {
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/allocations/history`, {
+      // Try multiple token storage keys for compatibility
+      const token = localStorage.getItem('medlink_auth_token') || localStorage.getItem('token');
+      
+      if (!token) {
+        console.error('[ALLOCATION HISTORY] No token found in localStorage');
+        console.error('[ALLOCATION HISTORY] Checked keys: medlink_auth_token, token');
+        setAllocations([]);
+        setIsLoading(false);
+        return;
+      }
+      
+      console.log('[ALLOCATION HISTORY] Fetching allocations...');
+      console.log('[ALLOCATION HISTORY] Using token:', token.substring(0, 20) + '...');
+      
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/doctor/allocation-history`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       });
 
+      console.log('[ALLOCATION HISTORY] Response status:', response.status);
+
       if (response.ok) {
         const result = await response.json();
+        console.log('[ALLOCATION HISTORY] Result:', result);
         if (result.success) {
-          setAllocations(result.data.allocations || []);
+          setAllocations(result.data || []);
+          console.log('[ALLOCATION HISTORY] Set allocations:', result.data?.length || 0);
         }
+      } else {
+        console.error('[ALLOCATION HISTORY] Error response:', await response.text());
       }
     } catch (error) {
-      console.error('Error fetching allocations:', error);
+      console.error('[ALLOCATION HISTORY] Error fetching allocations:', error);
       setAllocations([]);
     } finally {
       setIsLoading(false);
@@ -266,7 +285,7 @@ export default function DoctorAllocationHistory() {
 
       {/* Allocations Table */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
-        {loading ? (
+        {isLoading ? (
           <div className="flex items-center justify-center py-12">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
           </div>

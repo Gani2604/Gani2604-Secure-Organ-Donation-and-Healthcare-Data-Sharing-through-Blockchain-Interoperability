@@ -8,6 +8,7 @@ export interface IUser extends Document {
     phone?: string;
     hospitalId?: string;
     verified: boolean;
+    isActive: boolean;
     profilePicture?: string;
     nonce?: string;
     lastLogin?: Date;

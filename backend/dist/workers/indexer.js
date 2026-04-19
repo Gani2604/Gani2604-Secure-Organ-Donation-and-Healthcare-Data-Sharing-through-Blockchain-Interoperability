@@ -53,6 +53,7 @@ async function startEventIndexer() {
                 const currentBlock = await provider.getBlockNumber();
                 let fromBlock = state.lastProcessedBlock + 1;
                 let toBlock = Math.min(fromBlock + BLOCK_BATCH_SIZE - 1, currentBlock);
+                const blockTimestampCache = new Map();
                 if (toBlock < fromBlock) {
                     return;
                 }
@@ -78,12 +79,21 @@ async function startEventIndexer() {
                                         topics: log.topics,
                                         data: log.data
                                     });
+                                    if (!parsed || !parsed.fragment) {
+                                        continue;
+                                    }
                                     const args = {};
                                     parsed.fragment.inputs.forEach((inp, idx) => {
-                                        const val = parsed.args[idx];
+                                        const val = parsed.args?.[idx];
                                         args[inp.name || String(idx)] = typeof val === 'bigint' ? Number(val) : val;
                                     });
-                                    const li = log.index;
+                                    const li = (log.logIndex ?? log.index);
+                                    let eventTimestamp = blockTimestampCache.get(log.blockNumber);
+                                    if (!eventTimestamp) {
+                                        const block = await provider.getBlock(log.blockNumber);
+                                        eventTimestamp = new Date(Number(block?.timestamp || 0) * 1000);
+                                        blockTimestampCache.set(log.blockNumber, eventTimestamp);
+                                    }
                                     await models_1.EventLog.updateOne({ txHash: log.transactionHash, logIndex: li }, {
                                         $setOnInsert: {
                                             contract: name,
@@ -91,6 +101,7 @@ async function startEventIndexer() {
                                             txHash: log.transactionHash,
                                             blockNumber: log.blockNumber,
                                             logIndex: li,
+                                            timestamp: eventTimestamp,
                                             args
                                         }
                                     }, { upsert: true });

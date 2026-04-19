@@ -78,13 +78,18 @@ router.post('/send', authenticate, requireRole([UserRole.ADMIN]), async (req: Re
               </html>
             `;
 
-            await emailService.sendCustomEmail(
+            const sent = await emailService.sendCustomEmail(
               user.email,
               `[MedLink] ${subject}`,
               htmlContent,
               message
             );
-            deliveredCount++;
+
+            if (sent) {
+              deliveredCount++;
+            } else {
+              failedCount++;
+            }
           }
         } catch (error) {
           console.error(`Failed to send email to ${user.email}:`, error);

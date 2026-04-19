@@ -1,0 +1,11 @@
+<svg width="300" height="300" viewBox="0 0 300 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="300" height="300" fill="#E5E7EB"/>
+  <!-- Head -->
+  <circle cx="150" cy="120" r="45" fill="white"/>
+  <!-- Hair (longer) -->
+  <ellipse cx="150" cy="90" rx="55" ry="45" fill="#9CA3AF"/>
+  <path d="M95 110C95 140 110 165 130 180L125 165C115 150 100 130 95 110Z" fill="#9CA3AF"/>
+  <path d="M205 110C205 140 190 165 170 180L175 165C185 150 200 130 205 110Z" fill="#9CA3AF"/>
+  <!-- Body -->
+  <path d="M150 165C170 165 190 170 210 180V300H90V180C110 170 130 165 150 165Z" fill="#6B7280"/>
+</svg>

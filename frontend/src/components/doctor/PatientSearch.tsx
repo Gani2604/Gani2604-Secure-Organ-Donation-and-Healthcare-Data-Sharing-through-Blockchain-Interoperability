@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useWallet } from '@/hooks/useWallet'
+import { API_BASE_URL } from '@/utils/constants'
 
 interface PatientSearchResult {
   id: string
@@ -27,26 +28,6 @@ export function PatientSearch({ onViewEHR }: PatientSearchProps) {
   const [isSearching, setIsSearching] = useState(false)
   const [searchType, setSearchType] = useState<'address' | 'name'>('address')
 
-  // Mock search results - in real app, this would query the blockchain/API
-  const mockSearchResults: PatientSearchResult[] = [
-    {
-      id: '1',
-      walletAddress: '0x1234567890123456789012345678901234567890',
-      name: 'John Doe',
-      hasConsent: true,
-      consentPurpose: 'General medical consultation',
-      lastAccess: new Date().toISOString(),
-      recordCount: 5
-    },
-    {
-      id: '2', 
-      walletAddress: '0x9876543210987654321098765432109876543210',
-      name: 'Jane Smith',
-      hasConsent: false,
-      recordCount: 3
-    }
-  ]
-
   const handleSearch = async () => {
     if (!searchTerm.trim()) return
 
@@ -54,23 +35,23 @@ export function PatientSearch({ onViewEHR }: PatientSearchProps) {
     console.log('🔍 Searching patients:', { searchTerm, searchType, doctor: address })
     
     try {
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      // Filter mock results based on search term
-      const filtered = mockSearchResults.filter(patient => {
-        if (searchType === 'address') {
-          return patient.walletAddress.toLowerCase().includes(searchTerm.toLowerCase())
-        } else {
-          return patient.name?.toLowerCase().includes(searchTerm.toLowerCase())
+      // TODO: Implement real API search
+      const response = await fetch(`${API_BASE_URL}/doctor/patients/search?query=${searchTerm}&type=${searchType}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
         }
-      })
+      });
       
-      setSearchResults(filtered)
-      console.log('✅ Patient search completed:', filtered)
-      alert(`🔍 Patient search completed\n📊 Found ${filtered.length} results\n🔗 Check Ganache for search transaction details.`)
+      if (response.ok) {
+        const result = await response.json();
+        setSearchResults(result.data || []);
+        console.log('✅ Patient search completed:', result.data?.length || 0, 'results');
+      } else {
+        setSearchResults([]);
+      }
     } catch (error) {
       console.error('Failed to search patients:', error)
+      setSearchResults([]);
       alert('❌ Patient search failed. Please try again.')
     } finally {
       setIsSearching(false)

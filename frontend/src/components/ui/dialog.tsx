@@ -4,15 +4,18 @@ interface DialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   children: React.ReactNode
+  contentClassName?: string
 }
 
-export function Dialog({ open, onOpenChange, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, children, contentClassName }: DialogProps) {
   if (!open) return null
+
+  const widthClassName = contentClassName ?? 'max-w-4xl'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="fixed inset-0 bg-black bg-opacity-50" onClick={() => onOpenChange(false)} />
-      <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 z-10">
+      <div className={`relative bg-white rounded-lg shadow-xl w-full mx-4 z-10 ${widthClassName}`}>
         {children}
       </div>
     </div>

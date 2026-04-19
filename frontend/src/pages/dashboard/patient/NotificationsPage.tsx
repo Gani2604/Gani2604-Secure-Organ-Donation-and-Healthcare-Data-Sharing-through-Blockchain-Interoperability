@@ -285,28 +285,6 @@ export function NotificationsPage() {
         </div>
       )}
 
-      {/* Test notification button (dev only) */}
-      {process.env.NODE_ENV === 'development' && address && (
-        <Card className="border-dashed border-2">
-          <CardContent className="p-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                try {
-                  await apiService.createTestNotification(address)
-                  loadNotifications()
-                } catch (err) {
-                  console.error('Error creating test notification:', err)
-                }
-              }}
-            >
-              <Bell className="w-4 h-4 mr-2" />
-              Create Test Notification
-            </Button>
-          </CardContent>
-        </Card>
-      )}
     </div>
   )
 }

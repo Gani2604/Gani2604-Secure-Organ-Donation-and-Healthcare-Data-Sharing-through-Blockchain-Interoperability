@@ -12,6 +12,7 @@ const organTypes = Object.values(OrganType)
 export function DonorPledgeForm({ onSubmit }: { onSubmit: (data: DonorRegistrationForm) => void }) {
   const { address } = useWallet()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string>('')
   const [formData, setFormData] = useState<DonorRegistrationForm>({
     name: '',
     age: 0,
@@ -26,6 +27,7 @@ export function DonorPledgeForm({ onSubmit }: { onSubmit: (data: DonorRegistrati
   })
 
   const handleInputChange = (field: string, value: any) => {
+    if (error) setError('')
     if (field.includes('.')) {
       const [parent, child] = field.split('.')
       if (parent === 'emergencyContact') {
@@ -43,6 +45,7 @@ export function DonorPledgeForm({ onSubmit }: { onSubmit: (data: DonorRegistrati
   }
 
   const handleOrganToggle = (organ: OrganType) => {
+    if (error) setError('')
     setFormData(prev => ({
       ...prev,
       organs: prev.organs.includes(organ)
@@ -58,16 +61,33 @@ export function DonorPledgeForm({ onSubmit }: { onSubmit: (data: DonorRegistrati
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!address || formData.organs.length === 0) return
+    if (!address) {
+      setError('Wallet not connected')
+      return
+    }
+    if (formData.organs.length === 0) {
+      setError('Please select at least one organ to pledge')
+      return
+    }
     
     setIsSubmitting(true)
     try {
+      setError('')
+      console.log('📊 Donor Registration Details Being Sent:')
+      console.log('========================================')
+      console.log('👤 Name:', formData.name)
+      console.log('🎂 Age:', formData.age)
+      console.log('🩸 Blood Type:', formData.bloodType)
+      console.log('🫀 Organs:', formData.organs.join(', '))
+      console.log('👨‍👩‍👦 Emergency Contact:', formData.emergencyContact)
+      console.log('💼 Wallet Address:', address)
+      console.log('========================================')
+      
       await onSubmit(formData)
       console.log('🔄 Donor pledge form submitted:', formData)
-      alert(`✅ Donor pledge submitted for ${address}\n🔗 This creates a Ganache transaction!\n📊 Check Ganache for transaction details.`)
     } catch (error) {
       console.error('Failed to submit donor pledge:', error)
-      alert('❌ Failed to submit donor pledge. Please try again.')
+      setError('Failed to submit donor pledge. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
@@ -81,6 +101,11 @@ export function DonorPledgeForm({ onSubmit }: { onSubmit: (data: DonorRegistrati
         </CardTitle>
       </CardHeader>
       <CardContent>
+        {error ? (
+          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {error}
+          </div>
+        ) : null}
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>

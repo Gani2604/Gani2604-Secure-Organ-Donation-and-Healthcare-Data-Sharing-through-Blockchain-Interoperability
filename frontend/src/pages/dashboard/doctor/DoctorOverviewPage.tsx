@@ -40,8 +40,9 @@ const DoctorOverviewPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   
   // Read tab from URL query parameter
-  const tabFromUrl = searchParams.get('tab') as 'overview' | 'search' | 'ehr-viewer' | 'ehr-upload' | 'zkp-verify' | 'donors' | 'organ-matching' | 'allocation-history' | 'patient-notes' | 'fhir-viewer' | 'notifications' | 'settings' | null;
-  const [activeTab, setActiveTab] = useState<'overview' | 'search' | 'ehr-viewer' | 'ehr-upload' | 'zkp-verify' | 'donors' | 'organ-matching' | 'allocation-history' | 'patient-notes' | 'fhir-viewer' | 'notifications' | 'settings'>(tabFromUrl || 'overview');
+  const tabFromUrl = searchParams.get('tab') as 'overview' | 'search' | 'ehr-viewer' | 'ehr-upload' | 'zkp-verify' | 'donors' | 'allocation-history' | 'patient-notes' | 'fhir-viewer' | 'notifications' | 'settings' | null;
+  const patientFromUrl = searchParams.get('patient');
+  const [activeTab, setActiveTab] = useState<'overview' | 'search' | 'ehr-viewer' | 'ehr-upload' | 'zkp-verify' | 'donors' | 'allocation-history' | 'patient-notes' | 'fhir-viewer' | 'notifications' | 'settings'>(tabFromUrl || 'overview');
   
   const [stats, setStats] = useState<DashboardStats>({
     totalPatients: 0,
@@ -50,7 +51,7 @@ const DoctorOverviewPage: React.FC = () => {
     organMatchesSuggested: 0,
     recentActivity: []
   });
-  const [isLoading, setIsLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [selectedPatient, setSelectedPatient] = useState<string | null>(null);
   
   // Settings state
@@ -67,6 +68,38 @@ const DoctorOverviewPage: React.FC = () => {
       setActiveTab(tabFromUrl);
     }
   }, [tabFromUrl]);
+
+  // If user opens View EHR directly with a patient in URL, restore it.
+  useEffect(() => {
+    if (tabFromUrl === 'ehr-viewer' && patientFromUrl) {
+      setSelectedPatient(patientFromUrl);
+    }
+  }, [tabFromUrl, patientFromUrl]);
+
+  // If URL switches to ehr-viewer without a patient, clear stale selection.
+  useEffect(() => {
+    if (tabFromUrl === 'ehr-viewer' && !patientFromUrl) {
+      setSelectedPatient(null);
+    }
+  }, [tabFromUrl, patientFromUrl]);
+
+  const navigateTab = (tab: string, patient?: string) => {
+    setActiveTab(tab as any);
+    if (tab === 'ehr-viewer' && patient) {
+      setSelectedPatient(patient);
+      setSearchParams({ tab: 'ehr-viewer', patient });
+      return;
+    }
+    if (tab === 'ehr-viewer') {
+      setSelectedPatient(null);
+      setSearchParams({ tab: 'ehr-viewer' });
+      return;
+    }
+    if (tab === 'search') {
+      setSelectedPatient(null);
+    }
+    setSearchParams({ tab });
+  };
 
   // Load settings from localStorage
   useEffect(() => {
@@ -100,14 +133,19 @@ const DoctorOverviewPage: React.FC = () => {
   }, [address, autoRefresh]);
 
   const fetchDashboardStats = async () => {
-    // Only show loading on first load
-    if (stats.totalPatients === 0) {
-      setIsLoading(true);
-    }
-    
     try {
       // Fetch real-time data from backend
-      const token = localStorage.getItem('token');
+      // Try multiple token storage keys for compatibility
+      const token = localStorage.getItem('medlink_auth_token') || localStorage.getItem('token');
+      
+      if (!token) {
+        console.error('[DOCTOR STATS] No token found in localStorage');
+        setIsInitialLoading(false);
+        return;
+      }
+      
+      console.log('[DOCTOR STATS] Fetching with token:', token.substring(0, 20) + '...');
+      
       const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/doctor/dashboard/stats`, {
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -115,11 +153,16 @@ const DoctorOverviewPage: React.FC = () => {
         }
       });
 
+      console.log('[DOCTOR STATS] Response status:', response.status);
+
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[DOCTOR STATS] Error response:', errorText);
         throw new Error('Failed to fetch dashboard stats');
       }
 
       const result = await response.json();
+      console.log('[DOCTOR STATS] Result:', result);
       
       if (result.success) {
         setStats({
@@ -137,23 +180,13 @@ const DoctorOverviewPage: React.FC = () => {
       }
     } catch (error) {
       console.error('Error fetching dashboard stats:', error);
-      
-      // Show error state instead of mock data
-      setStats({
-        totalPatients: 0,
-        ehrRecordsUploaded: 0,
-        zkProofsVerified: 0,
-        organMatchesSuggested: 0,
-        recentActivity: []
-      });
     } finally {
-      setIsLoading(false);
+      setIsInitialLoading(false);
     }
   };
 
   const handleViewPatientEHR = (patientAddress: string) => {
-    setSelectedPatient(patientAddress);
-    setActiveTab('ehr-viewer');
+    navigateTab('ehr-viewer', patientAddress);
   };
 
   const handleSaveSettings = () => {
@@ -167,9 +200,6 @@ const DoctorOverviewPage: React.FC = () => {
     // Show success message
     setSettingsSaved(true);
     setTimeout(() => setSettingsSaved(false), 3000);
-
-    // If auto-refresh setting changed, refresh the page to apply
-    window.location.reload();
   };
 
   const getActivityIcon = (type: Activity['type']) => {
@@ -194,7 +224,7 @@ const DoctorOverviewPage: React.FC = () => {
     return `${Math.floor(seconds / 86400)}d ago`;
   };
 
-  if (isLoading) {
+  if (isInitialLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
@@ -232,7 +262,7 @@ const DoctorOverviewPage: React.FC = () => {
       <div className="bg-white border-b border-gray-200 px-6">
         <div className="flex gap-6">
           <button
-            onClick={() => setActiveTab('overview')}
+            onClick={() => navigateTab('overview')}
             className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'overview'
                 ? 'border-blue-600 text-blue-600'
@@ -243,7 +273,7 @@ const DoctorOverviewPage: React.FC = () => {
             Overview
           </button>
           <button
-            onClick={() => setActiveTab('search')}
+            onClick={() => navigateTab('search')}
             className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'search'
                 ? 'border-blue-600 text-blue-600'
@@ -254,7 +284,7 @@ const DoctorOverviewPage: React.FC = () => {
             Search Patients
           </button>
           <button
-            onClick={() => setActiveTab('ehr-upload')}
+            onClick={() => navigateTab('ehr-upload')}
             className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'ehr-upload'
                 ? 'border-blue-600 text-blue-600'
@@ -265,7 +295,7 @@ const DoctorOverviewPage: React.FC = () => {
             Upload EHR
           </button>
           <button
-            onClick={() => setActiveTab('zkp-verify')}
+            onClick={() => navigateTab('zkp-verify')}
             className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'zkp-verify'
                 ? 'border-blue-600 text-blue-600'
@@ -276,7 +306,7 @@ const DoctorOverviewPage: React.FC = () => {
             Verify ZK Proofs
           </button>
           <button
-            onClick={() => setActiveTab('donors')}
+            onClick={() => navigateTab('donors')}
             className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors ${
               activeTab === 'donors'
                 ? 'border-blue-600 text-blue-600'
@@ -383,7 +413,7 @@ const DoctorOverviewPage: React.FC = () => {
               <h2 className="text-lg font-bold text-gray-900 mb-4">Quick Actions</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <button
-                  onClick={() => setActiveTab('search')}
+                  onClick={() => navigateTab('search')}
                   className="p-4 border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-colors text-left"
                 >
                   <Search className="w-6 h-6 text-blue-600 mb-2" />
@@ -391,7 +421,7 @@ const DoctorOverviewPage: React.FC = () => {
                   <p className="text-sm text-gray-500">Find patients by address or name</p>
                 </button>
                 <button
-                  onClick={() => setActiveTab('ehr-upload')}
+                  onClick={() => navigateTab('ehr-upload')}
                   className="p-4 border-2 border-gray-200 rounded-lg hover:border-green-500 hover:bg-green-50 transition-colors text-left"
                 >
                   <Upload className="w-6 h-6 text-green-600 mb-2" />
@@ -399,7 +429,7 @@ const DoctorOverviewPage: React.FC = () => {
                   <p className="text-sm text-gray-500">Add medical records for patient</p>
                 </button>
                 <button
-                  onClick={() => setActiveTab('zkp-verify')}
+                  onClick={() => navigateTab('zkp-verify')}
                   className="p-4 border-2 border-gray-200 rounded-lg hover:border-purple-500 hover:bg-purple-50 transition-colors text-left"
                 >
                   <Shield className="w-6 h-6 text-purple-600 mb-2" />
@@ -416,27 +446,33 @@ const DoctorOverviewPage: React.FC = () => {
         )}
 
         {activeTab === 'ehr-viewer' && selectedPatient && (
-          <DoctorEHRViewer patientAddress={selectedPatient} onBack={() => setActiveTab('search')} />
+          <DoctorEHRViewer patientAddress={selectedPatient} onBack={() => navigateTab('search')} />
         )}
 
         {activeTab === 'ehr-viewer' && !selectedPatient && (
-          <div className="bg-white rounded-lg shadow-md p-8 text-center">
-            <AlertCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">No Patient Selected</h3>
-            <p className="text-gray-600 mb-4">
-              Please search for a patient first to view their electronic health records.
-            </p>
-            <button
-              onClick={() => setActiveTab('search')}
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              Go to Patient Search
-            </button>
+          <div className="space-y-6">
+            <div className="bg-white rounded-lg shadow-md p-6">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-6 h-6 text-gray-400 mt-0.5" />
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Select a patient to view EHR</h3>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Use search below to pick a patient, then their uploaded records will appear here.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <DoctorPatientSearch onViewEHR={handleViewPatientEHR} />
           </div>
         )}
 
         {activeTab === 'ehr-upload' && (
-          <DoctorEHRUpload onSuccess={() => setActiveTab('overview')} />
+          <DoctorEHRUpload
+            onSuccess={(patientAddress) => {
+              navigateTab('ehr-viewer', patientAddress);
+            }}
+          />
         )}
 
         {activeTab === 'zkp-verify' && (
@@ -445,10 +481,6 @@ const DoctorOverviewPage: React.FC = () => {
 
         {activeTab === 'donors' && (
           <DoctorDonorsList />
-        )}
-
-        {activeTab === 'organ-matching' && (
-          <DoctorOrganMatching />
         )}
 
         {activeTab === 'allocation-history' && (

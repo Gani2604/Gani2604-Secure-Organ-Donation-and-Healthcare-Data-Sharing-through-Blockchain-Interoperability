@@ -42,8 +42,7 @@ const UserSchema = new mongoose_1.Schema({
         required: true,
         unique: true,
         lowercase: true,
-        match: /^0x[a-fA-F0-9]{40}$/,
-        index: true
+        match: /^0x[a-fA-F0-9]{40}$/
     },
     role: {
         type: String,
@@ -57,7 +56,7 @@ const UserSchema = new mongoose_1.Schema({
         trim: true,
         minlength: 2,
         maxlength: 50,
-        match: /^[a-zA-Z\s]+$/
+        match: /^[a-zA-Z0-9\s.'-]+$/
     },
     email: {
         type: String,
@@ -65,8 +64,7 @@ const UserSchema = new mongoose_1.Schema({
         unique: true,
         lowercase: true,
         trim: true,
-        match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-        index: true
+        match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     },
     phone: {
         type: String,
@@ -85,6 +83,11 @@ const UserSchema = new mongoose_1.Schema({
     verified: {
         type: Boolean,
         default: false,
+        index: true
+    },
+    isActive: {
+        type: Boolean,
+        default: true,
         index: true
     },
     profilePicture: {
@@ -114,7 +117,6 @@ const UserSchema = new mongoose_1.Schema({
 });
 UserSchema.index({ walletAddress: 1, verified: 1 });
 UserSchema.index({ role: 1, verified: 1 });
-UserSchema.index({ email: 1 });
 UserSchema.index({ hospitalId: 1 }, { sparse: true });
 UserSchema.virtual('displayName').get(function () {
     return this.name;
@@ -158,6 +160,7 @@ UserSchema.methods.toPublicProfile = function () {
         phone: this.phone,
         hospitalId: this.hospitalId,
         verified: this.verified,
+        isActive: this.isActive,
         profilePicture: this.profilePicture,
         lastLogin: this.lastLogin,
         createdAt: this.createdAt,

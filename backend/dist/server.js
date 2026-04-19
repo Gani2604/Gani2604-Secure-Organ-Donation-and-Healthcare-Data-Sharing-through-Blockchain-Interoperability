@@ -4,7 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const dotenv_1 = __importDefault(require("dotenv"));
-dotenv_1.default.config();
+const path_1 = __importDefault(require("path"));
+dotenv_1.default.config({ path: path_1.default.resolve(__dirname, '../.env') });
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const morgan_1 = __importDefault(require("morgan"));
@@ -17,20 +18,26 @@ const indexer_1 = require("./workers/indexer");
 const websocket_1 = require("./services/websocket");
 const email_1 = require("./services/email");
 const security_1 = require("./middleware/security");
-const auth_1 = __importDefault(require("./routes/auth"));
+const auth_1 = require("./middleware/auth");
+const auth_2 = __importDefault(require("./routes/auth"));
 const donors_1 = __importDefault(require("./routes/donors"));
 const requests_1 = __importDefault(require("./routes/requests"));
 const ehr_1 = __importDefault(require("./routes/ehr"));
 const zkp_1 = __importDefault(require("./routes/zkp"));
+const zkp_patient_doctor_routes_1 = __importDefault(require("./routes/zkp-patient-doctor.routes"));
 const fhir_1 = __importDefault(require("./routes/fhir"));
 const admin_1 = __importDefault(require("./routes/admin"));
 const match_1 = __importDefault(require("./routes/match"));
 const tx_1 = __importDefault(require("./routes/tx"));
 const profile_1 = __importDefault(require("./routes/profile"));
 const notifications_1 = __importDefault(require("./routes/notifications"));
+const patient_1 = __importDefault(require("./routes/patient"));
 const doctor_1 = __importDefault(require("./routes/doctor"));
 const allocations_1 = __importDefault(require("./routes/allocations"));
 const notes_1 = __importDefault(require("./routes/notes"));
+const interHospitalRoutes_1 = __importDefault(require("./routes/interHospitalRoutes"));
+const inter_hospital_routes_1 = __importDefault(require("./routes/inter-hospital.routes"));
+const public_1 = __importDefault(require("./routes/public"));
 class MedLinkServer {
     constructor() {
         this.app = (0, express_1.default)();
@@ -48,8 +55,8 @@ class MedLinkServer {
         this.app.use((0, morgan_1.default)(logger_1.morganFormat));
         this.app.use(security_1.requestLogger);
         this.app.use(security_1.rateLimiter);
-        this.app.use(express_1.default.json({ limit: '10mb' }));
-        this.app.use(express_1.default.urlencoded({ extended: true, limit: '10mb' }));
+        this.app.use(express_1.default.json({ limit: '25mb' }));
+        this.app.use(express_1.default.urlencoded({ extended: true, limit: '25mb' }));
         this.app.use(security_1.sanitizeData);
         this.app.use(security_1.parameterPollutionProtection);
         this.app.set('trust proxy', 1);
@@ -57,20 +64,35 @@ class MedLinkServer {
     initializeRoutes() {
         this.app.get('/health', this.healthCheck.bind(this));
         this.app.get('/api/health', this.healthCheck.bind(this));
-        this.app.use('/api/auth', auth_1.default);
+        this.app.get('/api/debug/token', auth_1.authenticate, (req, res) => {
+            const authHeader = req.headers.authorization || req.headers['x-access-token'] || req.cookies?.token || req.query?.token;
+            res.json({
+                tokenPreview: authHeader ? String(authHeader).slice(0, 16) + '...' : null,
+                user: req.user ? {
+                    walletAddress: req.user.walletAddress,
+                    role: req.user.role
+                } : null
+            });
+        });
+        this.app.use('/api/auth', auth_2.default);
         this.app.use('/api/donors', donors_1.default);
         this.app.use('/api/requests', requests_1.default);
         this.app.use('/api/ehr', ehr_1.default);
         this.app.use('/api/match', match_1.default);
         this.app.use('/api/tx', tx_1.default);
         this.app.use('/api/zkp', zkp_1.default);
+        this.app.use('/api/zkp-patient-doctor', zkp_patient_doctor_routes_1.default);
         this.app.use('/api/fhir', fhir_1.default);
         this.app.use('/api/admin', admin_1.default);
+        this.app.use('/api/public', public_1.default);
         this.app.use('/api/profile', profile_1.default);
         this.app.use('/api/notifications', notifications_1.default);
+        this.app.use('/api/patient', patient_1.default);
         this.app.use('/api/doctor', doctor_1.default);
         this.app.use('/api/allocations', allocations_1.default);
         this.app.use('/api/notes', notes_1.default);
+        this.app.use('/api/interhospital', interHospitalRoutes_1.default);
+        this.app.use('/api/inter-hospital', inter_hospital_routes_1.default);
         this.app.get('/api', this.apiInfo.bind(this));
         this.app.get('/', this.rootEndpoint.bind(this));
     }
@@ -176,6 +198,26 @@ class MedLinkServer {
     async start() {
         try {
             await this.initializeConnections();
+            this.httpServer.once('error', (err) => {
+                const code = err?.code;
+                if (code === 'EADDRINUSE') {
+                    logger_1.logger.error(`❌ Port ${this.port} is already in use (EADDRINUSE).`);
+                    logger_1.logger.error(`   Tip: stop the other process or set PORT to a different value (e.g., PORT=${this.port + 1}).`);
+                }
+                else if (code === 'EACCES') {
+                    logger_1.logger.error(`❌ Permission denied binding to port ${this.port} (EACCES).`);
+                    logger_1.logger.error('   Tip: use a port > 1024 or run with appropriate privileges.');
+                }
+                else {
+                    logger_1.logger.error('❌ HTTP server error:', err);
+                }
+                try {
+                    websocket_1.websocketService.shutdown();
+                }
+                catch { }
+                db_1.dbConfig.disconnect().catch(() => undefined);
+                process.exit(1);
+            });
             this.httpServer.listen(this.port, () => {
                 logger_1.logger.info(`🎉 MedLink Backend API server started successfully`);
                 logger_1.logger.info(`📍 Server running on port ${this.port}`);

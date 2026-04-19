@@ -150,14 +150,41 @@ router.post('/login', security_1.authRateLimiter, (0, security_1.validate)([
 ]), auth_1.verifyWalletSignature, async (req, res) => {
     try {
         const { walletAddress } = req.body;
-        const user = await User_1.User.findOne({ walletAddress: walletAddress.toLowerCase() });
+        let user = await User_1.User.findOne({ walletAddress: walletAddress.toLowerCase() });
         if (!user) {
-            logger_1.logContext.auth(`Login failed - user not found: ${walletAddress}`, walletAddress, false);
-            res.status(404).json({
-                success: false,
-                message: 'User not registered'
-            });
-            return;
+            if (process.env.NODE_ENV === 'development') {
+                console.info(`⚠️ DEV MODE: Auto-creating user for ${walletAddress}`);
+                const bodyEmail = req.body?.email;
+                const devNotificationEmail = process.env.DEV_NOTIFICATION_EMAIL;
+                const resolvedEmail = (typeof bodyEmail === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bodyEmail) && bodyEmail) ||
+                    (typeof devNotificationEmail === 'string' && devNotificationEmail.trim() ? devNotificationEmail.trim() : '') ||
+                    `${walletAddress.toLowerCase()}@dev.local`;
+                if (resolvedEmail.endsWith('@dev.local')) {
+                    console.warn('⚠️ DEV MODE: User auto-created with a non-deliverable @dev.local email. Set DEV_NOTIFICATION_EMAIL to receive emails.');
+                }
+                user = new User_1.User({
+                    walletAddress: walletAddress.toLowerCase(),
+                    role: constants_1.UserRole.ADMIN,
+                    name: 'Dev User',
+                    email: resolvedEmail,
+                    verified: true
+                });
+                await user.save();
+                console.info(`✅ DEV MODE: Created and verified user: ${walletAddress}`);
+            }
+            else {
+                logger_1.logContext.auth(`Login failed - user not found: ${walletAddress}`, walletAddress, false);
+                res.status(404).json({
+                    success: false,
+                    message: 'User not registered'
+                });
+                return;
+            }
+        }
+        if (!user.verified && process.env.NODE_ENV === 'development') {
+            console.info(`⚠️ DEV MODE: Auto-verifying user ${walletAddress}`);
+            user.verified = true;
+            await user.save();
         }
         if (!user.verified) {
             logger_1.logContext.auth(`Login failed - user not verified: ${walletAddress}`, walletAddress, false);
@@ -170,6 +197,7 @@ router.post('/login', security_1.authRateLimiter, (0, security_1.validate)([
         await user.updateLastLogin();
         const token = (0, auth_1.generateToken)(user);
         logger_1.logContext.auth(`Login successful: ${walletAddress}`, walletAddress, true);
+        console.info(`✅ Generated JWT token for ${walletAddress} (${user.role}): ${token.slice(0, 20)}...`);
         res.json({
             success: true,
             message: 'Login successful',
@@ -208,6 +236,12 @@ router.get('/profile', auth_1.authenticate, async (req, res) => {
     }
 });
 router.put('/profile', auth_1.authenticate, (0, security_1.validate)([
+    (0, express_validator_1.body)('email')
+        .optional()
+        .isString()
+        .trim()
+        .isEmail()
+        .withMessage('Invalid email format'),
     (0, express_validator_1.body)('name')
         .optional()
         .isString()
@@ -233,7 +267,19 @@ router.put('/profile', auth_1.authenticate, (0, security_1.validate)([
             });
             return;
         }
-        const { name, phone, hospitalId } = req.body;
+        const { email, name, phone, hospitalId } = req.body;
+        if (email) {
+            const normalizedEmail = String(email).toLowerCase();
+            const existing = await User_1.User.findOne({ email: normalizedEmail, _id: { $ne: req.user._id } });
+            if (existing) {
+                res.status(400).json({
+                    success: false,
+                    message: 'Email is already in use'
+                });
+                return;
+            }
+            req.user.email = normalizedEmail;
+        }
         if (name)
             req.user.name = name.trim();
         if (phone)

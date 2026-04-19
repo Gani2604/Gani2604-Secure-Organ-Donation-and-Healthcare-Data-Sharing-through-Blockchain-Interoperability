@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, AreaChart, Area, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import axios from '@/lib/axios'
 import toast from 'react-hot-toast'
+import { jsPDF } from 'jspdf'
 
 interface PendingDonor {
   _id: string
@@ -247,7 +248,7 @@ export function DonorVerificationQueue() {
     <>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-xl text-blue-600">
+          <CardTitle className="text-xl text-[#0B1E3D]">
             ✅ Donor Verification Queue ({pendingDonors.length})
           </CardTitle>
         </CardHeader>
@@ -731,7 +732,7 @@ export function AllDonorsList() {
     <>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-xl text-green-600">
+          <CardTitle className="text-xl text-[#0B1E3D]">
             👥 View All Donors ({allDonors.length})
           </CardTitle>
         </CardHeader>
@@ -1113,12 +1114,18 @@ export function OrganAllocationPanel() {
 
       if (response.data.success) {
         toast.success(`✅ Match approved! ${match.donor.name} → ${match.patient.name} (${match.patient.organNeeded})`)
-        fetchPendingMatches()
+        setPendingMatches(prev => prev.filter(item => item.matchId !== match.matchId))
+        await fetchPendingMatches()
       }
     } catch (error: any) {
       console.error('❌ Error approving allocation:', error)
       console.error('❌ Error response:', error.response?.data)
-      toast.error(error.response?.data?.message || 'Failed to approve allocation')
+      const msg =
+        error.response?.data?.message ||
+        (error.code === 'ERR_NETWORK'
+          ? 'Backend is offline (http://localhost:5000). Start backend: backend\\> npm run dev'
+          : 'Failed to approve allocation')
+      toast.error(msg)
     }
   }
 
@@ -1144,7 +1151,8 @@ export function OrganAllocationPanel() {
 
       if (response.data.success) {
         toast.success(`❌ Match rejected: ${selectedMatch.patient.name} - ${selectedMatch.patient.organNeeded}`)
-        fetchPendingMatches()
+        setPendingMatches(prev => prev.filter(item => item.matchId !== selectedMatch.matchId))
+        await fetchPendingMatches()
         setShowRejectModal(false)
         setRejectReason('')
         setSelectedMatch(null)
@@ -1152,23 +1160,82 @@ export function OrganAllocationPanel() {
     } catch (error: any) {
       console.error('❌ Error rejecting allocation:', error)
       console.error('❌ Error response:', error.response?.data)
-      toast.error(error.response?.data?.message || 'Failed to reject allocation')
+      const msg =
+        error.response?.data?.message ||
+        (error.code === 'ERR_NETWORK'
+          ? 'Backend is offline (http://localhost:5000). Start backend: backend\\> npm run dev'
+          : 'Failed to reject allocation')
+      toast.error(msg)
     }
   }
 
-  const handleGenerateReport = async (matchId: string) => {
+  const handleGenerateReport = (match: MatchDetails) => {
     try {
-      const response = await axios.get(`/api/admin/allocations/${matchId}/generate-report`, {
-      })
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+      let y = 50
 
-      if (response.data.success) {
-        toast.success('Report generated successfully!')
-        // Open report URL in new tab
-        window.open(response.data.data.reportUrl, '_blank')
+      const addLine = (text: string, spacing = 22) => {
+        doc.text(text, 40, y)
+        y += spacing
       }
+
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(18)
+      addLine('Organ Allocation Report', 28)
+
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(11)
+      addLine(`Generated At: ${new Date().toLocaleString()}`)
+      addLine(`Match ID: ${match.matchId || match._id}`)
+      addLine(`Status: ${match.status}`)
+
+      y += 6
+      doc.setFont('helvetica', 'bold')
+      addLine('Patient Details', 20)
+      doc.setFont('helvetica', 'normal')
+      addLine(`Name: ${match.patient.name}`)
+      addLine(`Wallet: ${match.patient.walletAddress}`)
+      addLine(`Age: ${match.patient.age}`)
+      addLine(`Blood Type: ${match.patient.bloodType}`)
+      addLine(`Organ Needed: ${match.patient.organNeeded}`)
+      addLine(`Urgency: ${match.patient.urgencyLevel}`)
+
+      y += 6
+      doc.setFont('helvetica', 'bold')
+      addLine('Donor Details', 20)
+      doc.setFont('helvetica', 'normal')
+      addLine(`Name: ${match.donor.name}`)
+      addLine(`Wallet: ${match.donor.walletAddress}`)
+      addLine(`Age: ${match.donor.age}`)
+      addLine(`Blood Type: ${match.donor.bloodType}`)
+      addLine(`Organs: ${match.donor.organs.join(', ')}`)
+
+      y += 6
+      doc.setFont('helvetica', 'bold')
+      addLine('Compatibility Analysis', 20)
+      doc.setFont('helvetica', 'normal')
+      addLine(`Overall Score: ${match.compatibility.overallScore}%`)
+      addLine(`Blood Type Match: ${match.compatibility.bloodTypeMatch ? 'Compatible' : 'Incompatible'}`)
+      addLine(`Tissue Match: ${match.compatibility.tissueMatch}%`)
+      addLine(`HLA Match: ${match.compatibility.hlaMatch}%`)
+      addLine(`Cross Match: ${match.compatibility.crossMatch}`)
+      addLine(`Viral Screening: ${match.compatibility.viralScreening}`)
+      addLine(`Clinical Analysis: ${match.compatibility.analysis}`)
+
+      if (y > 760) {
+        doc.addPage()
+        y = 50
+      }
+
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(9)
+      addLine('Generated by MedLink Admin Dashboard', 16)
+
+      doc.save(`allocation-report-${match.matchId || match._id}.pdf`)
+      toast.success('PDF report generated successfully!')
     } catch (error: any) {
       console.error('❌ Error generating report:', error)
-      toast.error(error.response?.data?.message || 'Failed to generate report')
+      toast.error('Failed to generate PDF report')
     }
   }
 
@@ -1186,7 +1253,7 @@ export function OrganAllocationPanel() {
     <>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-xl text-green-600">
+          <CardTitle className="text-xl text-[#0B1E3D]">
             🏥 Organ Allocation Approval ({pendingMatches.length})
           </CardTitle>
         </CardHeader>
@@ -1234,9 +1301,14 @@ export function OrganAllocationPanel() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <div className="text-2xl font-bold text-green-600">
+                          <div className={`text-2xl font-bold ${match.donorId ? 'text-green-600' : 'text-gray-400'}`}>
                             {match.compatibility.overallScore}%
                           </div>
+                          {!match.donorId && (
+                            <Badge variant="outline" className="text-gray-500 border-gray-300">
+                              Awaiting donor
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="text-sm">
@@ -1244,15 +1316,29 @@ export function OrganAllocationPanel() {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-2">
-                          <Button size="sm" variant="ghost" onClick={() => handleViewDetails(match)}>
+                          <Button type="button" size="sm" variant="ghost" onClick={() => handleViewDetails(match)}>
                             View
                           </Button>
-                          <Button size="sm" onClick={() => handleApprove(match)} className="bg-green-600">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleApprove(match)}
+                            className="bg-green-600"
+                            disabled={!match.donorId}
+                            title={!match.donorId ? 'No donor available yet' : 'Approve match'}
+                          >
                             Approve
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => {
-                            handleViewDetails(match).then(() => setShowRejectModal(true))
-                          }}>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              handleViewDetails(match).then(() => setShowRejectModal(true))
+                            }}
+                            disabled={!match.donorId}
+                            title={!match.donorId ? 'No donor available yet' : 'Reject match'}
+                          >
                             Reject
                           </Button>
                         </div>
@@ -1410,13 +1496,13 @@ export function OrganAllocationPanel() {
 
               {/* Action Buttons */}
               <div className="flex gap-2 justify-end">
-                <Button variant="outline" onClick={() => handleGenerateReport(selectedMatch._id)}>
+                <Button type="button" variant="outline" onClick={() => handleGenerateReport(selectedMatch)}>
                   📄 Generate PDF Report
                 </Button>
-                <Button variant="outline" onClick={() => setShowRejectModal(true)}>
+                <Button type="button" variant="outline" onClick={() => setShowRejectModal(true)}>
                   Reject Match
                 </Button>
-                <Button onClick={() => {
+                <Button type="button" onClick={() => {
                   handleApprove(selectedMatch)
                   setShowDetailsModal(false)
                 }} className="bg-green-600">
@@ -1445,13 +1531,13 @@ export function OrganAllocationPanel() {
               />
             </div>
             <div className="flex gap-2 justify-end">
-              <Button variant="outline" onClick={() => {
+              <Button type="button" variant="outline" onClick={() => {
                 setShowRejectModal(false)
                 setRejectReason('')
               }}>
                 Cancel
               </Button>
-              <Button onClick={handleReject} className="bg-red-600">
+              <Button type="button" onClick={handleReject} className="bg-red-600">
                 Confirm Rejection
               </Button>
             </div>
@@ -1472,6 +1558,7 @@ interface User {
   role: 'patient' | 'doctor' | 'admin'
   isVerified: boolean
   isActive: boolean
+  hospitalId?: string | null
   createdAt: string
   lastLogin: string
 }
@@ -1505,8 +1592,20 @@ export function UserManagement() {
   const [showProfileModal, setShowProfileModal] = useState(false)
   const [showRoleModal, setShowRoleModal] = useState(false)
   const [showBanModal, setShowBanModal] = useState(false)
+  const [showCreateUserModal, setShowCreateUserModal] = useState(false)
+  const [showCreateSuccessModal, setShowCreateSuccessModal] = useState(false)
   const [newRole, setNewRole] = useState('')
   const [banReason, setBanReason] = useState('')
+  const [createRole, setCreateRole] = useState<'patient' | 'doctor'>('patient')
+  const [createForm, setCreateForm] = useState({
+    walletAddress: '',
+    name: '',
+    email: '',
+    hospitalId: '',
+    isVerified: true,
+    isActive: true
+  })
+  const [createSuccessMessage, setCreateSuccessMessage] = useState('')
 
   useEffect(() => {
     fetchUsers()
@@ -1534,6 +1633,10 @@ export function UserManagement() {
         fetchUsers()
         toast.success('User list updated - new admin added')
       })
+      socket.on('user_created', () => {
+        fetchUsers()
+        toast.success('User list updated - new user added')
+      })
     }
 
     return () => {
@@ -1543,6 +1646,7 @@ export function UserManagement() {
         socket.off('user_banned')
         socket.off('user_unbanned')
         socket.off('admin_added')
+        socket.off('user_created')
       }
     }
   }, [searchTerm, roleFilter, verifiedFilter, activeFilter, currentPage])
@@ -1670,6 +1774,53 @@ export function UserManagement() {
     }
   }
 
+  const openCreateUserModal = (role: 'patient' | 'doctor') => {
+    setCreateRole(role)
+    setCreateForm({
+      walletAddress: '',
+      name: '',
+      email: '',
+      hospitalId: '',
+      isVerified: true,
+      isActive: true
+    })
+    setShowCreateUserModal(true)
+  }
+
+  const handleCreateUser = async () => {
+    if (!createForm.walletAddress.trim() || !createForm.name.trim() || !createForm.email.trim()) {
+      toast.error('Wallet address, name and email are required')
+      return
+    }
+
+    if (createRole === 'doctor' && !createForm.hospitalId.trim()) {
+      toast.error('Hospital ID is required for doctor')
+      return
+    }
+
+    try {
+      const response = await axios.post('/api/admin/users/create', {
+        walletAddress: createForm.walletAddress.trim(),
+        name: createForm.name.trim(),
+        email: createForm.email.trim(),
+        role: createRole,
+        hospitalId: createRole === 'doctor' ? createForm.hospitalId.trim() : undefined,
+        isVerified: createForm.isVerified,
+        isActive: createForm.isActive
+      })
+
+      if (response.data.success) {
+        setShowCreateUserModal(false)
+        setCreateSuccessMessage(response.data.message || `${createRole === 'doctor' ? 'Doctor' : 'Patient'} added successfully`)
+        setShowCreateSuccessModal(true)
+        fetchUsers()
+      }
+    } catch (error: any) {
+      console.error('❌ Error creating user:', error)
+      toast.error(error.response?.data?.message || 'Failed to create user')
+    }
+  }
+
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
       case 'admin': return 'bg-purple-100 text-purple-800'
@@ -1683,9 +1834,19 @@ export function UserManagement() {
     <>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-xl text-purple-600">
-            👥 User Management ({users.length})
-          </CardTitle>
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <CardTitle className="text-xl text-[#0B1E3D]">
+              👥 User Management ({users.length})
+            </CardTitle>
+            <div className="flex gap-2">
+              <Button onClick={() => openCreateUserModal('patient')} variant="outline">
+                Add Patient
+              </Button>
+              <Button onClick={() => openCreateUserModal('doctor')} className="bg-green-600 hover:bg-green-700">
+                Add Doctor
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Filters */}
@@ -1792,7 +1953,7 @@ export function UserManagement() {
                         </div>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {new Date(user.lastLogin).toLocaleDateString()}
+                        {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString() : 'Never'}
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1 flex-wrap">
@@ -2010,6 +2171,115 @@ export function UserManagement() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Add Patient/Doctor Modal */}
+      <Dialog open={showCreateUserModal} onOpenChange={setShowCreateUserModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{createRole === 'doctor' ? 'Add Doctor' : 'Add Patient'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Wallet Address *</Label>
+              <Input
+                className="mt-1"
+                placeholder="0x..."
+                value={createForm.walletAddress}
+                onChange={(e) => setCreateForm(prev => ({ ...prev, walletAddress: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label>Name *</Label>
+              <Input
+                className="mt-1"
+                placeholder="Full name"
+                value={createForm.name}
+                onChange={(e) => setCreateForm(prev => ({ ...prev, name: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label>Email *</Label>
+              <Input
+                className="mt-1"
+                type="email"
+                placeholder="name@example.com"
+                value={createForm.email}
+                onChange={(e) => setCreateForm(prev => ({ ...prev, email: e.target.value }))}
+              />
+            </div>
+
+            {createRole === 'doctor' && (
+              <div>
+                <Label>Hospital ID *</Label>
+                <Input
+                  className="mt-1"
+                  placeholder="Hospital identifier"
+                  value={createForm.hospitalId}
+                  onChange={(e) => setCreateForm(prev => ({ ...prev, hospitalId: e.target.value }))}
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Verification</Label>
+                <Select
+                  value={createForm.isVerified ? 'true' : 'false'}
+                  onValueChange={(value) => setCreateForm(prev => ({ ...prev, isVerified: value === 'true' }))}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="true">Verified</SelectItem>
+                    <SelectItem value="false">Not Verified</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select
+                  value={createForm.isActive ? 'true' : 'false'}
+                  onValueChange={(value) => setCreateForm(prev => ({ ...prev, isActive: value === 'true' }))}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="true">Active</SelectItem>
+                    <SelectItem value="false">Banned</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={() => setShowCreateUserModal(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreateUser}>
+                Save User
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Center success dialog */}
+      <Dialog open={showCreateSuccessModal} onOpenChange={setShowCreateSuccessModal}>
+        <DialogContent className="max-w-sm text-center">
+          <DialogHeader>
+            <DialogTitle>Success</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-2">
+            <div className="text-5xl text-green-600">✓</div>
+            <p className="font-medium">{createSuccessMessage}</p>
+          </div>
+          <div className="flex justify-center">
+            <Button onClick={() => setShowCreateSuccessModal(false)}>OK</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
@@ -2039,20 +2309,93 @@ export function BlockchainEventLog() {
   const [toDate, setToDate] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [totalEventCount, setTotalEventCount] = useState(0)
   const [selectedEvent, setSelectedEvent] = useState<BlockchainEvent | null>(null)
   const [showDetailsModal, setShowDetailsModal] = useState(false)
+  const [filterRefreshKey, setFilterRefreshKey] = useState(0)
+  const [sortMode, setSortMode] = useState('newest')
+
+  const normalizeBlockchainEvent = (eventData: any): BlockchainEvent => {
+    const txHash = String(eventData?.transactionHash || eventData?.txHash || '')
+    const block = Number(eventData?.blockNumber ?? 0)
+    const timestamp = eventData?.timestamp || eventData?.createdAt || new Date().toISOString()
+    const initiator = String(
+      eventData?.initiator ||
+      eventData?.from ||
+      eventData?.sender ||
+      eventData?.uploadedBy ||
+      eventData?.approvedBy ||
+      eventData?.grantedBy ||
+      eventData?.revokedBy ||
+      eventData?.account ||
+      'N/A'
+    )
+
+    return {
+      _id: String(eventData?._id || `${txHash || 'tx'}-${eventData?.logIndex ?? block}`),
+      event: String(eventData?.event || 'UnknownEvent'),
+      transactionHash: txHash,
+      blockNumber: Number.isFinite(block) ? block : 0,
+      contractAddress: String(eventData?.contractAddress || eventData?.contract || 'N/A'),
+      initiator,
+      data: eventData?.data || eventData?.args || {},
+      timestamp: String(timestamp),
+      gasUsed: eventData?.gasUsed,
+      gasPrice: eventData?.gasPrice,
+      rawLog: eventData?.rawLog
+    }
+  }
+
+  const shorten = (value: string | undefined, left: number, right: number) => {
+    const safe = String(value || '')
+    if (!safe) return 'N/A'
+    if (safe.length <= left + right + 3) return safe
+    return `${safe.slice(0, left)}...${safe.slice(-right)}`
+  }
+
+  const sortEvents = (items: BlockchainEvent[]) => {
+    const next = [...items]
+    if (sortMode === 'oldest') {
+      next.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+      return next
+    }
+    if (sortMode === 'event_asc') {
+      next.sort((a, b) => String(a.event || '').localeCompare(String(b.event || '')))
+      return next
+    }
+    if (sortMode === 'event_desc') {
+      next.sort((a, b) => String(b.event || '').localeCompare(String(a.event || '')))
+      return next
+    }
+
+    // default newest first
+    next.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    return next
+  }
+
+  const displayedEvents = useMemo(() => sortEvents(events), [events, sortMode])
 
   useEffect(() => {
     fetchEvents()
-  }, [eventTypeFilter, contractFilter, initiatorFilter, fromDate, toDate, currentPage])
+  }, [currentPage, filterRefreshKey])
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      fetchEvents()
+    }, 8000)
+
+    return () => window.clearInterval(intervalId)
+  }, [currentPage, filterRefreshKey])
 
   useEffect(() => {
     // WebSocket real-time updates - always enabled
     const socket = (window as any).socket
     if (socket) {
       socket.on('blockchain_event', (eventData: any) => {
-        setEvents(prev => [eventData, ...prev])
-        toast.success(`New blockchain event: ${eventData.event}`)
+        const normalized = normalizeBlockchainEvent(eventData)
+        setEvents(prev => [normalized, ...prev])
+        setTotalEventCount(prev => prev + 1)
+        toast.success(`New blockchain event: ${normalized.event}`)
       })
 
       return () => {
@@ -2060,6 +2403,21 @@ export function BlockchainEventLog() {
       }
     }
   }, [])
+
+  const applyFilters = () => {
+    setCurrentPage(1)
+    setFilterRefreshKey(prev => prev + 1)
+  }
+
+  const clearFilters = () => {
+    setEventTypeFilter('all')
+    setContractFilter('')
+    setInitiatorFilter('')
+    setFromDate('')
+    setToDate('')
+    setCurrentPage(1)
+    setFilterRefreshKey(prev => prev + 1)
+  }
 
   const fetchEvents = async () => {
     try {
@@ -2079,8 +2437,17 @@ export function BlockchainEventLog() {
       })
 
       if (response.data.success) {
-        setEvents(response.data.data || [])
+        let nextEvents = (response.data.data || []).map((item: any) => normalizeBlockchainEvent(item))
+
+        // Defensive client-side filter fallback in case backend query values differ by case/shape.
+        if (eventTypeFilter !== 'all') {
+          const expectedEvent = eventTypeFilter.trim().toLowerCase()
+          nextEvents = nextEvents.filter((item: BlockchainEvent) => String(item.event || '').trim().toLowerCase() === expectedEvent)
+        }
+
+        setEvents(nextEvents)
         setTotalPages(response.data.pagination?.totalPages || 1)
+        setTotalEventCount(response.data.pagination?.totalItems ?? nextEvents.length)
       }
     } catch (error: any) {
       console.error('❌ Error fetching blockchain events:', error)
@@ -2097,7 +2464,7 @@ export function BlockchainEventLog() {
       })
 
       if (response.data.success) {
-        setSelectedEvent(response.data.data)
+        setSelectedEvent(normalizeBlockchainEvent(response.data.data))
         setShowDetailsModal(true)
       }
     } catch (error: any) {
@@ -2106,7 +2473,7 @@ export function BlockchainEventLog() {
     }
   }
 
-  const handleExport = async (format: 'csv' | 'json' | 'pdf') => {
+  const handleExport = async (format: 'csv' | 'json') => {
     try {
       if (format === 'csv') {
         // Generate CSV
@@ -2152,9 +2519,6 @@ export function BlockchainEventLog() {
         URL.revokeObjectURL(url)
         
         toast.success('JSON exported successfully!')
-      } else if (format === 'pdf') {
-        // PDF export - show coming soon message
-        toast.success('PDF export feature coming soon! Use CSV or JSON for now.')
       }
     } catch (error: any) {
       console.error('❌ Error exporting events:', error)
@@ -2163,8 +2527,32 @@ export function BlockchainEventLog() {
   }
 
   const openExplorer = (txHash: string) => {
-    // Open blockchain explorer (modify URL based on your network)
-    window.open(`https://etherscan.io/tx/${txHash}`, '_blank')
+    const hash = String(txHash || '').trim()
+    if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) {
+      toast.error('Invalid transaction hash')
+      return
+    }
+
+    // Use configurable explorer base URL to avoid broken Etherscan links on local Ganache chains.
+    const configuredBase = String((import.meta as any)?.env?.VITE_TX_EXPLORER_URL || '').trim()
+    if (configuredBase) {
+      const explorerUrl = `${configuredBase.replace(/\/$/, '')}/${hash}`
+      window.open(explorerUrl, '_blank', 'noopener,noreferrer')
+      return
+    }
+
+    // Local/internal fallback explorer: show decoded tx details via backend endpoint.
+    const internalExplorerUrl = `${window.location.origin}/api/tx/${hash}/details`
+    const opened = window.open(internalExplorerUrl, '_blank', 'noopener,noreferrer')
+    if (opened) {
+      toast.success('Opened transaction details')
+      return
+    }
+
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(internalExplorerUrl).catch(() => undefined)
+    }
+    toast('Popup blocked. Transaction details URL copied.')
   }
 
   const getEventBadgeColor = (eventType: string) => {
@@ -2179,9 +2567,10 @@ export function BlockchainEventLog() {
     <>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-xl text-orange-600">
-            🔔 Blockchain Events ({events.length})
+          <CardTitle className="text-xl text-[#0B1E3D]">
+            🔔 Blockchain Events
           </CardTitle>
+          <p className="text-sm text-gray-600">Total indexed events: {totalEventCount}</p>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Filters and Controls */}
@@ -2195,11 +2584,31 @@ export function BlockchainEventLog() {
                 <SelectContent>
                   <SelectItem value="all">All Events</SelectItem>
                   <SelectItem value="DonorRegistered">Donor Registered</SelectItem>
+                  <SelectItem value="DonorVerified">Donor Verified</SelectItem>
+                  <SelectItem value="RequestCreated">Request Created</SelectItem>
+                  <SelectItem value="OrganMatched">Organ Matched</SelectItem>
                   <SelectItem value="ConsentGranted">Consent Granted</SelectItem>
                   <SelectItem value="ConsentRevoked">Consent Revoked</SelectItem>
                   <SelectItem value="AllocationApproved">Allocation Approved</SelectItem>
+                  <SelectItem value="AllocationCompleted">Allocation Completed</SelectItem>
                   <SelectItem value="EHRUploaded">EHR Uploaded</SelectItem>
-                  <SelectItem value="RoleAssigned">Role Assigned</SelectItem>
+                  <SelectItem value="RoleGranted">Role Granted</SelectItem>
+                  <SelectItem value="RoleRevoked">Role Revoked</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex-1 min-w-[200px]">
+              <Label>Sort By</Label>
+              <Select value={sortMode} onValueChange={setSortMode}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest First</SelectItem>
+                  <SelectItem value="oldest">Oldest First</SelectItem>
+                  <SelectItem value="event_asc">Event A-Z</SelectItem>
+                  <SelectItem value="event_desc">Event Z-A</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -2223,6 +2632,40 @@ export function BlockchainEventLog() {
                 className="mt-1"
               />
             </div>
+
+            <div className="flex-1 min-w-[220px]">
+              <Label>Contract Address</Label>
+              <Input
+                type="text"
+                placeholder="0x..."
+                value={contractFilter}
+                onChange={(e) => setContractFilter(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+
+            <div className="flex-1 min-w-[220px]">
+              <Label>Initiator Address</Label>
+              <Input
+                type="text"
+                placeholder="0x..."
+                value={initiatorFilter}
+                onChange={(e) => setInitiatorFilter(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <Button size="sm" variant="secondary" onClick={fetchEvents}>
+              Refresh
+            </Button>
+            <Button size="sm" onClick={applyFilters}>
+              Apply Filters
+            </Button>
+            <Button size="sm" variant="outline" onClick={clearFilters}>
+              Clear Filters
+            </Button>
           </div>
 
           {/* Export Buttons */}
@@ -2232,9 +2675,6 @@ export function BlockchainEventLog() {
             </Button>
             <Button size="sm" variant="outline" onClick={() => handleExport('json')}>
               📋 Export JSON
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => handleExport('pdf')}>
-              📑 Export PDF
             </Button>
           </div>
 
@@ -2250,50 +2690,52 @@ export function BlockchainEventLog() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Event</TableHead>
-                      <TableHead>Transaction Hash</TableHead>
-                      <TableHead>Block</TableHead>
-                      <TableHead>Initiator</TableHead>
-                      <TableHead>Timestamp</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {events.map(event => (
-                      <TableRow key={event._id}>
-                        <TableCell>
-                          <Badge className={getEventBadgeColor(event.event)}>
-                            {event.event}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {event.transactionHash.slice(0, 10)}...{event.transactionHash.slice(-8)}
-                        </TableCell>
-                        <TableCell>{event.blockNumber}</TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {event.initiator.slice(0, 8)}...{event.initiator.slice(-6)}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {new Date(event.timestamp).toLocaleString()}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex gap-1">
-                            <Button size="sm" variant="ghost" onClick={() => handleViewDetails(event)}>
-                              View
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => openExplorer(event.transactionHash)}>
-                              🔗 Explorer
-                            </Button>
-                          </div>
-                        </TableCell>
+              <div className="max-h-[360px] overflow-y-auto rounded-md border">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Event</TableHead>
+                        <TableHead>Transaction Hash</TableHead>
+                        <TableHead>Block</TableHead>
+                        <TableHead>Initiator</TableHead>
+                        <TableHead>Timestamp</TableHead>
+                        <TableHead>Actions</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {displayedEvents.map(event => (
+                        <TableRow key={event._id}>
+                          <TableCell>
+                            <Badge className={getEventBadgeColor(event.event)}>
+                              {event.event}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {shorten(event.transactionHash, 10, 8)}
+                          </TableCell>
+                          <TableCell>{event.blockNumber}</TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {shorten(event.initiator, 8, 6)}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {new Date(event.timestamp).toLocaleString()}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1">
+                              <Button size="sm" variant="ghost" onClick={() => handleViewDetails(event)}>
+                                View
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={() => openExplorer(event.transactionHash)}>
+                                🔗 Explorer
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </div>
 
               {/* Pagination */}
@@ -2436,28 +2878,40 @@ export function SystemStats() {
   const [isLoading, setIsLoading] = useState(false)
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
-  const [autoRefresh, setAutoRefresh] = useState(true)
+  const [filtersApplied, setFiltersApplied] = useState(false)
 
   useEffect(() => {
     fetchStats()
-  }, [fromDate, toDate])
+  }, [])
 
-  useEffect(() => {
-    if (autoRefresh) {
-      const interval = setInterval(() => {
-        fetchStats()
-      }, 30000) // Refresh every 30 seconds
-
-      return () => clearInterval(interval)
+  const applyDateFilters = async () => {
+    if (fromDate && toDate) {
+      const start = new Date(fromDate)
+      const end = new Date(toDate)
+      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && start.getTime() > end.getTime()) {
+        toast.error('From Date must be before To Date')
+        return
+      }
     }
-  }, [autoRefresh, fromDate, toDate])
+    setFiltersApplied(true)
+    await fetchStats()
+  }
 
-  const fetchStats = async () => {
+  const clearDateFilters = async () => {
+    setFromDate('')
+    setToDate('')
+    setFiltersApplied(false)
+    await fetchStats(true)
+  }
+
+  const fetchStats = async (ignoreDates: boolean = false) => {
     try {
       setIsLoading(true)
       const params: any = {}
-      if (fromDate) params.fromDate = fromDate
-      if (toDate) params.toDate = toDate
+      if (!ignoreDates) {
+        if (fromDate) params.fromDate = fromDate
+        if (toDate) params.toDate = toDate
+      }
 
       const response = await axios.get('/api/admin/dashboard/stats', {
         params
@@ -2555,14 +3009,17 @@ export function SystemStats() {
                 className="mt-1"
               />
             </div>
-            <Button
-              variant={autoRefresh ? 'default' : 'outline'}
-              onClick={() => setAutoRefresh(!autoRefresh)}
-            >
-              {autoRefresh ? '🔄 Auto-Refresh ON' : '⏸️ Auto-Refresh OFF'}
+            <Button onClick={applyDateFilters} disabled={isLoading}>
+              Apply
             </Button>
-            <Button variant="outline" onClick={handleExportReport}>
-              📑 Export PDF Report
+            <Button variant="outline" onClick={clearDateFilters} disabled={isLoading || (!fromDate && !toDate && !filtersApplied)}>
+              Clear
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleExportReport}
+            >
+              Export Report (JSON)
             </Button>
           </div>
         </CardContent>
@@ -2792,7 +3249,7 @@ export function ContractInteraction() {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle className="text-xl text-indigo-600">⚙️ Contract Administration</CardTitle>
+        <CardTitle className="text-xl text-[#0B1E3D]">⚙️ Contract Administration</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -3334,7 +3791,7 @@ export function NotificationManagement() {
       {/* Send Notification Section */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl text-blue-600">📧 Send Notification</CardTitle>
+          <CardTitle className="text-xl text-[#0B1E3D]">📧 Send Notification</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -3429,7 +3886,7 @@ export function NotificationManagement() {
       {/* Notification History */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl text-purple-600">📋 Notification History</CardTitle>
+          <CardTitle className="text-xl text-[#0B1E3D]">📋 Notification History</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoadingHistory ? (

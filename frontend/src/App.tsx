@@ -32,6 +32,7 @@ import AdminConfig from '@/pages/dashboard/admin/AdminConfig'
 import AdminHospitals from '@/pages/dashboard/admin/AdminHospitals'
 import AdminReports from '@/pages/dashboard/admin/AdminReports'
 import AdminEmergency from '@/pages/dashboard/admin/AdminEmergency'
+import AdminSettings from '@/pages/dashboard/admin/AdminSettings'
 
 // Patient Pages
 import { PatientDashboard as PatientDashboardOverview } from '@/pages/dashboard/patient/PatientDashboard'
@@ -45,6 +46,7 @@ import { ConsentManagementPage } from '@/pages/dashboard/patient/ConsentManageme
 import { NotificationsPage } from '@/pages/dashboard/patient/NotificationsPage'
 import ZKPEligibilityPage from '@/pages/dashboard/patient/ZKPEligibilityPage'
 import ZKPTestScenariosPage from '@/pages/dashboard/patient/ZKPTestScenariosPage'
+import PatientMedicalRecordSharing from '@/pages/dashboard/patient/PatientMedicalRecordSharing'
 
 // Shared Components
 import { ProtectedRoute } from '@/components/shared/ProtectedRoute'
@@ -227,6 +229,17 @@ function App() {
               </ProtectedRoute>
             } 
           />
+
+          <Route 
+            path="/dashboard/patient/medical-records" 
+            element={
+              <ProtectedRoute>
+                <DashboardLayout userRole={UserRole.PATIENT}>
+                  <PatientMedicalRecordSharing />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } 
+          />
           
           <Route 
             path="/dashboard/doctor"
@@ -378,6 +391,17 @@ function App() {
               <ProtectedRoute>
                 <DashboardLayout userRole={UserRole.ADMIN}>
                   <AdminEmergency />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } 
+          />
+
+          <Route 
+            path="/dashboard/admin/settings"
+            element={
+              <ProtectedRoute>
+                <DashboardLayout userRole={UserRole.ADMIN}>
+                  <AdminSettings />
                 </DashboardLayout>
               </ProtectedRoute>
             } 

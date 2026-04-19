@@ -10,21 +10,28 @@ import { OrganType, OrganRequestForm as OrganRequestFormType } from '@/types'
 const organTypes = Object.values(OrganType)
 
 interface OrganRequestFormProps {
-  userBloodType?: string
-  onSubmit: (data: OrganRequestFormType) => void
+  onSubmit: (data: OrganRequestFormType & { patientName: string; age: number; bloodType: string; contactPhone: string }) => void
 }
 
-export function OrganRequestForm({ userBloodType, onSubmit }: OrganRequestFormProps) {
+const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
+
+export function OrganRequestForm({ onSubmit }: OrganRequestFormProps) {
   const { address } = useWallet()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formData, setFormData] = useState<OrganRequestFormType>({
+  const [error, setError] = useState<string>('')
+  const [formData, setFormData] = useState({
+    patientName: '',
     organType: OrganType.KIDNEY,
     urgencyLevel: 1,
     medicalNotes: '',
-    medicalReport: null
+    medicalReport: null as File | null,
+    age: '',
+    bloodType: '',
+    contactPhone: ''
   })
 
-  const handleInputChange = (field: keyof OrganRequestFormType, value: any) => {
+  const handleInputChange = (field: string, value: any) => {
+    if (error) setError('')
     setFormData(prev => ({ ...prev, [field]: value }))
   }
 
@@ -37,22 +44,41 @@ export function OrganRequestForm({ userBloodType, onSubmit }: OrganRequestFormPr
     e.preventDefault()
     if (!address) return
     
+    // Validation
+    if (!formData.patientName || !formData.age || !formData.bloodType || !formData.contactPhone) {
+      setError('Please fill in all required fields: Name, Age, Blood Type, and Contact Phone')
+      return
+    }
+    
     setIsSubmitting(true)
     try {
-      await onSubmit(formData)
+      setError('')
+      await onSubmit({
+        patientName: formData.patientName,
+        organType: formData.organType,
+        urgencyLevel: formData.urgencyLevel,
+        medicalNotes: formData.medicalNotes,
+        medicalReport: formData.medicalReport,
+        age: parseInt(formData.age),
+        bloodType: formData.bloodType,
+        contactPhone: formData.contactPhone
+      })
       console.log('🔄 Organ request submitted:', formData)
-      alert(`✅ Organ request submitted for ${address}\n🔗 This creates a Ganache transaction!\n📊 Check Ganache for transaction details.`)
       
       // Reset form
       setFormData({
+        patientName: '',
         organType: OrganType.KIDNEY,
         urgencyLevel: 1,
         medicalNotes: '',
-        medicalReport: null
+        medicalReport: null,
+        age: '',
+        bloodType: '',
+        contactPhone: ''
       })
     } catch (error) {
       console.error('Failed to submit organ request:', error)
-      alert('❌ Failed to submit organ request. Please try again.')
+      setError('Failed to submit organ request. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
@@ -77,7 +103,23 @@ export function OrganRequestForm({ userBloodType, onSubmit }: OrganRequestFormPr
         </CardTitle>
       </CardHeader>
       <CardContent>
+        {error ? (
+          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {error}
+          </div>
+        ) : null}
         <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium mb-2">Full Name *</label>
+            <Input
+              type="text"
+              value={formData.patientName}
+              onChange={(e) => handleInputChange('patientName', e.target.value)}
+              placeholder="Enter your full name"
+              required
+            />
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-2">Organ Type *</label>
@@ -99,14 +141,48 @@ export function OrganRequestForm({ userBloodType, onSubmit }: OrganRequestFormPr
             </div>
             
             <div>
-              <label className="block text-sm font-medium mb-2">Blood Type</label>
+              <label className="block text-sm font-medium mb-2">Blood Type *</label>
+              <Select
+                value={formData.bloodType}
+                onValueChange={(value) => handleInputChange('bloodType', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select blood type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {bloodTypes.map(type => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-2">Age *</label>
               <Input
-                type="text"
-                value={userBloodType || 'Not specified'}
-                disabled
-                className="bg-gray-100"
+                type="number"
+                value={formData.age}
+                onChange={(e) => handleInputChange('age', e.target.value)}
+                placeholder="Enter your age"
+                min="1"
+                max="120"
+                required
               />
-              <p className="text-xs text-gray-500 mt-1">Auto-filled from your profile</p>
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium mb-2">Contact Phone *</label>
+              <Input
+                type="tel"
+                value={formData.contactPhone}
+                onChange={(e) => handleInputChange('contactPhone', e.target.value)}
+                placeholder="+91 98765 43210"
+                required
+              />
             </div>
           </div>
 

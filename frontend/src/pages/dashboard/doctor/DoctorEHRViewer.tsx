@@ -2,20 +2,26 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeft, FileText, Download, Eye, Calendar, User, Activity, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface EHRRecord {
-  _id: string;
+  id: string;
+  recordId: string;
   recordType: string;
-  diagnosis?: string;
-  medications?: string[];
-  observations?: string;
-  files?: string[];
-  uploadedBy: string;
-  createdAt: string;
+  description?: string;
+  hospitalName?: string;
+  dateOfRecord?: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  fileHash: string;
+  txHash?: string;
+  doctorAddress: string;
+  uploadedAt: string;
+  isVerified?: boolean;
 }
 
 interface PatientInfo {
   address: string;
   name: string;
-  bloodType: string;
+  bloodType?: string;
 }
 
 interface DoctorEHRViewerProps {
@@ -29,6 +35,7 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedRecord, setSelectedRecord] = useState<EHRRecord | null>(null);
+  const [access, setAccess] = useState<'full' | 'limited' | ''>('');
 
   useEffect(() => {
     fetchEHRRecords();
@@ -38,13 +45,14 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
     try {
       setIsLoading(true);
       setError('');
+      setAccess('');
       
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('medlink_auth_token') || localStorage.getItem('token');
       const response = await fetch(
         `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/doctor/ehr/patient/${patientAddress}`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
             'Content-Type': 'application/json'
           }
         }
@@ -62,35 +70,13 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
       if (result.success) {
         setPatientInfo(result.data.patient);
         setEhrRecords(result.data.records || []);
+        setAccess(result.data.access || '');
       }
     } catch (err: any) {
       console.error('Error fetching EHR:', err);
       setError(err.message || 'Failed to fetch records');
-      
-      // Mock data with Indian names
-      setPatientInfo({
-        address: patientAddress,
-        name: 'Priya Sharma',
-        bloodType: 'A+'
-      });
-      setEhrRecords([
-        {
-          _id: '1',
-          recordType: 'Consultation',
-          diagnosis: 'Chronic Kidney Disease Stage 3',
-          medications: ['Lisinopril 10mg', 'Furosemide 20mg'],
-          observations: 'Patient shows signs of improvement. Blood pressure stable.',
-          uploadedBy: '0x1234...5678',
-          createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          _id: '2',
-          recordType: 'Lab Results',
-          observations: 'Creatinine: 1.8 mg/dL, GFR: 45 mL/min, Hemoglobin: 11.2 g/dL',
-          uploadedBy: '0x1234...5678',
-          createdAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
-        }
-      ]);
+      setPatientInfo(null);
+      setEhrRecords([]);
     } finally {
       setIsLoading(false);
     }
@@ -105,6 +91,35 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
       minute: '2-digit'
     });
   };
+
+  const handleDownload = async (record: EHRRecord) => {
+    try {
+      const token = localStorage.getItem('medlink_auth_token') || localStorage.getItem('token');
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/ehr/record/${encodeURIComponent(record.recordId)}?includeFile=true`,
+        {
+          headers: {
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+          }
+        }
+      );
+
+      if (!response.ok) throw new Error('Failed to download file');
+      const blob = await response.blob();
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = record.fileName || `ehr-${record.recordId}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      console.error('Download error:', err);
+      setError(err.message || 'Failed to download file');
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -130,10 +145,12 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
                   <User className="w-4 h-4" />
                   {patientInfo.name}
                 </span>
-                <span className="flex items-center gap-1">
-                  <Activity className="w-4 h-4" />
-                  Blood Type: {patientInfo.bloodType}
-                </span>
+                {patientInfo.bloodType && (
+                  <span className="flex items-center gap-1">
+                    <Activity className="w-4 h-4" />
+                    Blood Type: {patientInfo.bloodType}
+                  </span>
+                )}
                 <span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">
                   {patientAddress.slice(0, 6)}...{patientAddress.slice(-4)}
                 </span>
@@ -153,11 +170,13 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 text-red-600" />
-          <p className="text-red-800">{error}</p>
+        <div className={`border rounded-lg p-4 flex items-center gap-2 ${error.includes('Consent request') ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'}`}>
+          <AlertCircle className={`w-5 h-5 ${error.includes('Consent request') ? 'text-blue-600' : 'text-red-600'}`} />
+          <p className={`${error.includes('Consent request') ? 'text-blue-900' : 'text-red-800'}`}>{error}</p>
         </div>
       )}
+
+      {/* Limited access is enforced server-side; keep UI clean for demos. */}
 
       {/* Loading State */}
       {isLoading ? (
@@ -197,7 +216,7 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {ehrRecords.map((record) => (
-                    <tr key={record._id} className="hover:bg-gray-50 transition-colors">
+                    <tr key={record.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                           {record.recordType}
@@ -205,18 +224,18 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
                       </td>
                       <td className="px-6 py-4">
                         <p className="text-sm text-gray-900 max-w-xs truncate">
-                          {record.diagnosis || record.observations || 'N/A'}
+                          {record.fileName || record.description || 'N/A'}
                         </p>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-sm text-gray-600 font-mono">
-                          {record.uploadedBy.slice(0, 6)}...{record.uploadedBy.slice(-4)}
+                          {record.doctorAddress.slice(0, 6)}...{record.doctorAddress.slice(-4)}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-sm text-gray-600 flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
-                          {formatDate(record.createdAt)}
+                          {formatDate(record.uploadedAt || record.dateOfRecord || new Date().toISOString())}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -254,38 +273,38 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
 
                   <div className="space-y-4">
                     <div>
-                      <label className="text-sm font-medium text-gray-700">Date</label>
-                      <p className="text-gray-900">{formatDate(selectedRecord.createdAt)}</p>
+                      <label className="text-sm font-medium text-gray-700">Patient ID</label>
+                      <p className="text-gray-900 font-mono text-sm">{patientAddress}</p>
                     </div>
 
-                    {selectedRecord.diagnosis && (
+                    <div>
+                      <label className="text-sm font-medium text-gray-700">Date</label>
+                      <p className="text-gray-900">{formatDate(selectedRecord.uploadedAt || selectedRecord.dateOfRecord || new Date().toISOString())}</p>
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-medium text-gray-700">File</label>
+                      <p className="text-gray-900">{selectedRecord.fileName}</p>
+                      <p className="text-xs text-gray-500">{selectedRecord.mimeType} • {Math.round((selectedRecord.fileSize || 0) / 1024)} KB</p>
+                    </div>
+
+                    {selectedRecord.hospitalName && (
                       <div>
-                        <label className="text-sm font-medium text-gray-700">Diagnosis</label>
-                        <p className="text-gray-900">{selectedRecord.diagnosis}</p>
+                        <label className="text-sm font-medium text-gray-700">Hospital</label>
+                        <p className="text-gray-900">{selectedRecord.hospitalName}</p>
                       </div>
                     )}
 
-                    {selectedRecord.medications && selectedRecord.medications.length > 0 && (
+                    {selectedRecord.description && (
                       <div>
-                        <label className="text-sm font-medium text-gray-700">Medications</label>
-                        <ul className="list-disc list-inside text-gray-900">
-                          {selectedRecord.medications.map((med, idx) => (
-                            <li key={idx}>{med}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {selectedRecord.observations && (
-                      <div>
-                        <label className="text-sm font-medium text-gray-700">Observations</label>
-                        <p className="text-gray-900 whitespace-pre-line">{selectedRecord.observations}</p>
+                        <label className="text-sm font-medium text-gray-700">Notes</label>
+                        <p className="text-gray-900 whitespace-pre-line">{selectedRecord.description}</p>
                       </div>
                     )}
 
                     <div>
                       <label className="text-sm font-medium text-gray-700">Uploaded By</label>
-                      <p className="text-gray-900 font-mono text-sm">{selectedRecord.uploadedBy}</p>
+                      <p className="text-gray-900 font-mono text-sm">{selectedRecord.doctorAddress}</p>
                     </div>
                   </div>
 
@@ -297,6 +316,7 @@ const DoctorEHRViewer: React.FC<DoctorEHRViewerProps> = ({ patientAddress, onBac
                       Close
                     </button>
                     <button
+                      onClick={() => handleDownload(selectedRecord)}
                       className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
                     >
                       <Download className="w-4 h-4" />

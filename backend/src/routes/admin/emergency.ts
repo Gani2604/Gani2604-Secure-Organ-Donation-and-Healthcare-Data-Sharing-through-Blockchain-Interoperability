@@ -135,13 +135,13 @@ router.get(
     try {
       const health = await getSystemHealth();
 
-      res.json({
+      return res.json({
         success: true,
         data: health
       });
     } catch (error: any) {
       console.error('Error getting system status:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to get system status',
         error: error.message
@@ -191,7 +191,7 @@ router.post(
         }
       );
 
-      res.json({
+      return res.json({
         success: true,
         message: 'All contracts paused successfully',
         data: {
@@ -203,7 +203,7 @@ router.post(
       });
     } catch (error: any) {
       console.error('Error pausing contracts:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to pause contracts',
         error: error.message
@@ -244,7 +244,7 @@ router.post(
         }
       );
 
-      res.json({
+      return res.json({
         success: true,
         message: 'All contracts resumed successfully',
         data: {
@@ -255,7 +255,7 @@ router.post(
       });
     } catch (error: any) {
       console.error('Error resuming contracts:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to resume contracts',
         error: error.message
@@ -299,14 +299,14 @@ router.post(
         timestamp: new Date()
       };
 
-      res.json({
+      return res.json({
         success: true,
         message: 'Emergency broadcast sent successfully',
         data: notificationData
       });
     } catch (error: any) {
       console.error('Error sending broadcast:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to send broadcast',
         error: error.message
@@ -355,7 +355,7 @@ router.post(
         }
       );
 
-      res.json({
+      return res.json({
         success: true,
         message: 'User accounts locked successfully',
         data: {
@@ -367,7 +367,7 @@ router.post(
       });
     } catch (error: any) {
       console.error('Error locking accounts:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to lock accounts',
         error: error.message
@@ -399,7 +399,7 @@ router.post(
         }
       );
 
-      res.json({
+      return res.json({
         success: true,
         message: 'User accounts unlocked successfully',
         data: {
@@ -410,7 +410,7 @@ router.post(
       });
     } catch (error: any) {
       console.error('Error unlocking accounts:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to unlock accounts',
         error: error.message
@@ -462,14 +462,14 @@ router.post(
       const metadataPath = path.join(backupDir, `${backupId}.json`);
       fs.writeFileSync(metadataPath, JSON.stringify(backupData, null, 2));
 
-      res.json({
+      return res.json({
         success: true,
         message: 'Database backup initiated successfully',
         data: backupData
       });
     } catch (error: any) {
       console.error('Error creating backup:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to create backup',
         error: error.message
@@ -499,13 +499,13 @@ router.get(
         return JSON.parse(content);
       }).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-      res.json({
+      return res.json({
         success: true,
         data: backups
       });
     } catch (error: any) {
       console.error('Error listing backups:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to list backups',
         error: error.message
@@ -523,7 +523,7 @@ router.post(
       // In a real implementation, this would clear Redis or other caches
       // For now, we'll just return success
 
-      res.json({
+      return res.json({
         success: true,
         message: 'Cache cleared successfully',
         data: {
@@ -532,7 +532,7 @@ router.post(
       });
     } catch (error: any) {
       console.error('Error clearing cache:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to clear cache',
         error: error.message
@@ -553,7 +553,7 @@ router.post(
       // In a real implementation, this would update a global config
       // For now, we'll just return the new state
 
-      res.json({
+      return res.json({
         success: true,
         message: `Maintenance mode ${enabled ? 'enabled' : 'disabled'}`,
         data: {
@@ -565,7 +565,7 @@ router.post(
       });
     } catch (error: any) {
       console.error('Error toggling maintenance mode:', error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Failed to toggle maintenance mode',
         error: error.message

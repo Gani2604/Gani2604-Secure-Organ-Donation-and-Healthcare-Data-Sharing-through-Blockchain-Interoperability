@@ -13,7 +13,7 @@ class WebSocketService {
         this.connectedClients = new Map();
     }
     initialize(httpServer) {
-        const corsOrigin = process.env.WEBSOCKET_CORS_ORIGIN || 'http://localhost:5173';
+        const corsOrigin = process.env.WEBSOCKET_CORS_ORIGIN || 'http://localhost:3000';
         this.io = new socket_io_1.Server(httpServer, {
             cors: {
                 origin: corsOrigin.split(','),
@@ -23,6 +23,50 @@ class WebSocketService {
             path: '/socket.io/',
             transports: ['websocket', 'polling']
         });
+        this.io.use((socket, next) => {
+            try {
+                let token = socket.handshake.auth?.token ||
+                    socket.handshake.headers.authorization ||
+                    socket.handshake.query?.token;
+                console.info('[WS] Socket connection attempt from:', socket.handshake.address);
+                console.info('[WS] Token parse attempt:', token ? `"${String(token).slice(0, 12)}..."` : 'NO TOKEN');
+                if (!token) {
+                    console.warn('[WS] No token provided in socket handshake');
+                    socket.emit('auth:error', {
+                        message: 'No token provided',
+                        reason: 'token_missing',
+                        code: 'AUTH_NO_TOKEN'
+                    });
+                    return next(new Error('unauthorized: No token provided'));
+                }
+                token = String(token).replace(/^["']|["']$/g, '').trim();
+                if (/^Bearer\s+/i.test(token)) {
+                    console.info('[WS] Stripped Bearer prefix');
+                    token = token.split(/\s+/)[1];
+                }
+                if (/^metamask[:\s]?/i.test(token)) {
+                    console.info('[WS] Stripped metamask prefix from token');
+                    token = token.replace(/^metamask[:\s]?/i, '');
+                }
+                console.info('[WS] Normalized token starts with:', token.slice(0, 8) + '...');
+                const decoded = jsonwebtoken_1.default.verify(token, process.env.JWT_SECRET);
+                socket.data.user = {
+                    walletAddress: decoded.walletAddress,
+                    role: decoded.role
+                };
+                console.info(`[WS] ✅ Socket authenticated: ${decoded.walletAddress} (${decoded.role})`);
+                next();
+            }
+            catch (error) {
+                console.error('[WS] Socket authentication failed:', error.message);
+                socket.emit('auth:error', {
+                    message: 'Invalid token',
+                    reason: error.message || 'jwt_verification_failed',
+                    code: 'AUTH_INVALID_TOKEN'
+                });
+                next(new Error(`unauthorized: ${error.message}`));
+            }
+        });
         this.setupEventHandlers();
         logger_1.logger.info(`✅ WebSocket server initialized on ${httpServer.address()}`);
     }
@@ -30,40 +74,59 @@ class WebSocketService {
         if (!this.io)
             return;
         this.io.on('connection', (socket) => {
-            logger_1.logger.info(`🔌 Client connected: ${socket.id}`);
+            const user = socket.data.user;
+            logger_1.logger.info(`🔌 Client connected: ${socket.id} (${user?.walletAddress || 'unknown'}) [${user?.role || 'unknown'}]`);
+            if (user?.walletAddress) {
+                this.connectedClients.set(user.walletAddress, socket);
+                socket.join(`role:${user.role}`);
+                socket.join(`user:${user.walletAddress}`);
+                socket.emit('authenticated', {
+                    success: true,
+                    message: 'WebSocket authenticated',
+                    walletAddress: user.walletAddress,
+                    role: user.role
+                });
+            }
             socket.on('authenticate', (token) => {
                 try {
                     const decoded = jsonwebtoken_1.default.verify(token, process.env.JWT_SECRET);
                     const walletAddress = decoded.walletAddress;
+                    socket.data.user = {
+                        walletAddress: decoded.walletAddress,
+                        role: decoded.role
+                    };
                     this.connectedClients.set(walletAddress, socket);
-                    socket.data.walletAddress = walletAddress;
-                    socket.data.role = decoded.role;
                     socket.emit('authenticated', {
                         success: true,
                         message: 'Socket authenticated',
-                        walletAddress
+                        walletAddress,
+                        role: decoded.role
                     });
-                    logger_1.logger.info(`✅ Socket authenticated: ${walletAddress} (${decoded.role})`);
+                    logger_1.logger.info(`✅ Socket authenticated via event: ${walletAddress} (${decoded.role})`);
                     socket.join(`role:${decoded.role}`);
                     socket.join(`user:${walletAddress}`);
                 }
                 catch (error) {
-                    logger_1.logger.error('Socket authentication failed:', error);
+                    logger_1.logger.error('Socket authentication failed:', error.message);
                     socket.emit('authenticated', {
                         success: false,
-                        message: 'Authentication failed'
+                        message: `Authentication failed: ${error.message}`
+                    });
+                    socket.emit('auth:error', {
+                        message: error.message,
+                        reason: 'jwt_invalid'
                     });
                     socket.disconnect();
                 }
             });
-            socket.on('disconnect', () => {
-                const walletAddress = socket.data.walletAddress;
+            socket.on('disconnect', (reason) => {
+                const walletAddress = socket.data.user?.walletAddress;
                 if (walletAddress) {
                     this.connectedClients.delete(walletAddress);
-                    logger_1.logger.info(`🔌 Client disconnected: ${socket.id} (${walletAddress})`);
+                    logger_1.logger.info(`🔌 Client disconnected: ${socket.id} (${walletAddress}) - Reason: ${reason}`);
                 }
                 else {
-                    logger_1.logger.info(`🔌 Client disconnected: ${socket.id}`);
+                    logger_1.logger.info(`🔌 Client disconnected: ${socket.id} - Reason: ${reason}`);
                 }
             });
             socket.on('error', (error) => {
@@ -154,6 +217,42 @@ class WebSocketService {
             timestamp: new Date().toISOString()
         });
         logger_1.logger.info(`📬 Donor pledge notification sent to ${donorAddress}`);
+    }
+    notifyNewDonorPledge(pledgeData) {
+        this.emitToRole('ADMIN', 'admin:new-pledge', {
+            type: 'new_pledge',
+            message: `New donor pledge from ${pledgeData.name}`,
+            ...pledgeData,
+            timestamp: new Date().toISOString()
+        });
+        logger_1.logger.info(`📬 New donor pledge notification sent to admins`);
+    }
+    notifyNewOrganRequest(requestData) {
+        this.emitToRole('ADMIN', 'admin:new-request', {
+            type: 'new_request',
+            message: `New organ request for ${requestData.organType}`,
+            ...requestData,
+            timestamp: new Date().toISOString()
+        });
+        logger_1.logger.info(`📬 New organ request notification sent to admins`);
+    }
+    notifyDonorStatusChange(donorAddress, status, message) {
+        if (!this.io) {
+            logger_1.logger.warn('⚠️ WebSocket not initialized, cannot send donor status change notification');
+            return;
+        }
+        this.connectedClients.forEach((socket, socketId) => {
+            const user = socket.data.user;
+            if (user && user.walletAddress.toLowerCase() === donorAddress.toLowerCase()) {
+                socket.emit('donor:status-change', {
+                    type: 'status_change',
+                    status,
+                    message,
+                    timestamp: new Date().toISOString()
+                });
+                logger_1.logger.info(`📬 Status change notification sent to donor ${donorAddress}: ${status}`);
+            }
+        });
     }
     broadcastAnnouncement(message, type) {
         this.io?.emit('system:announcement', {

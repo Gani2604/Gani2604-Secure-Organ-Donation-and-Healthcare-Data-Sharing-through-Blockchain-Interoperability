@@ -24,34 +24,18 @@ export function AboutPage() {
 
   const team = [
     {
-      name: "Dr. Sarah Johnson",
-      role: "Chief Medical Officer",
-      image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=300&h=300&fit=crop&crop=face",
-      bio: "Former Chief of Cardiology with 15+ years in organ transplantation and healthcare technology innovation.",
-      linkedin: "#"
+      name: "Devulapelli Ganesh",
+      role: "B.Tech Student",
+      image: "/ganesh-avatar.png",
+      bio: "Computer Science & Engineering undergraduate working on blockchain-based healthcare solutions.",
+      linkedin: ""
     },
     {
-      name: "Alex Chen",
-      role: "Lead Blockchain Developer",
-      image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop&crop=face",
-      bio: "Ethereum expert specializing in healthcare applications, zero-knowledge proofs, and smart contract security.",
-      github: "#",
-      linkedin: "#"
-    },
-    {
-      name: "Dr. Maria Rodriguez",
-      role: "Head of Research",
-      image: "https://images.unsplash.com/photo-1594824919608-29b96de09c96?w=300&h=300&fit=crop&crop=face",
-      bio: "Biomedical researcher focused on FHIR interoperability and privacy-preserving healthcare data systems.",
-      linkedin: "#"
-    },
-    {
-      name: "Michael Thompson",
-      role: "Chief Technology Officer",
-      image: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&h=300&fit=crop&crop=face",
-      bio: "Full-stack engineer with expertise in scalable healthcare infrastructure and blockchain integration.",
-      github: "#",
-      linkedin: "#"
+      name: "Duddala Reva Sree",
+      role: "B.Tech Student",
+      image: "/revasree-avatar.png",
+      bio: "Computer Science & Engineering undergraduate specializing in healthcare technology and blockchain development.",
+      linkedin: ""
     }
   ]
 
@@ -115,27 +99,20 @@ export function AboutPage() {
       category: "Privacy & Security", 
       technologies: [
         { name: "Zero-Knowledge Proofs", description: "Privacy-preserving verification without data exposure" },
-        { name: "AES-256 Encryption", description: "Military-grade encryption for sensitive data" },
-        { name: "Multi-Signature", description: "Enhanced security for critical operations" },
-        { name: "OAuth 2.0", description: "Secure authentication and authorization" }
+        { name: "AES-256 Encryption", description: "Military-grade encryption for sensitive data" }
       ]
     },
     {
       category: "Healthcare Standards",
       technologies: [
-        { name: "HL7 FHIR R4", description: "Healthcare interoperability and data exchange" },
-        { name: "DICOM", description: "Medical imaging data handling and storage" },
-        { name: "ICD-10", description: "International medical classification system" },
-        { name: "SNOMED CT", description: "Clinical terminology and semantic interoperability" }
+        { name: "HL7 FHIR R4", description: "Healthcare interoperability and data exchange" }
       ]
     },
     {
       category: "Frontend & Backend",
       technologies: [
         { name: "React 18", description: "Modern user interface with TypeScript" },
-        { name: "Node.js", description: "Scalable backend API development" },
-        { name: "PostgreSQL", description: "Robust relational database management" },
-        { name: "Redis", description: "High-performance caching and session management" }
+        { name: "Node.js", description: "Scalable backend API development" }
       ]
     }
   ]
@@ -143,7 +120,7 @@ export function AboutPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-medical-blue via-blue-600 to-medical-green text-white py-20 px-4">
+      <section className="bg-[#0B1E3D] text-white py-20 px-4">
         <div className="max-w-6xl mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -157,20 +134,20 @@ export function AboutPage() {
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mt-12">
               <div>
-                <div className="text-4xl font-bold">150+</div>
+                <div className="text-4xl font-bold">2</div>
                 <div className="text-blue-100">Partner Hospitals</div>
               </div>
               <div>
-                <div className="text-4xl font-bold">89</div>
+                <div className="text-4xl font-bold">10+</div>
                 <div className="text-blue-100">Lives Saved</div>
               </div>
               <div>
-                <div className="text-4xl font-bold">1,250+</div>
+                <div className="text-4xl font-bold">25+</div>
                 <div className="text-blue-100">Registered Donors</div>
               </div>
               <div>
-                <div className="text-4xl font-bold">99.9%</div>
-                <div className="text-blue-100">Platform Uptime</div>
+                <div className="text-4xl font-bold">24/7</div>
+                <div className="text-blue-100">Emergency Support</div>
               </div>
             </div>
           </motion.div>
@@ -210,7 +187,7 @@ export function AboutPage() {
                 <p className="text-sm text-gray-600">Advanced cryptography protects patient data</p>
               </Card>
               <Card className="text-center p-6">
-                <Globe className="h-12 w-12 text-green-500 mx-auto mb-4" />
+                <Globe className="h-12 w-12 text-blue-500 mx-auto mb-4" />
                 <h3 className="font-semibold text-gray-900 mb-2">Global Impact</h3>
                 <p className="text-sm text-gray-600">Connecting healthcare systems worldwide</p>
               </Card>
@@ -289,7 +266,7 @@ export function AboutPage() {
             </p>
           </motion.div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">
             {team.map((member, index) => (
               <motion.div
                 key={index}
@@ -301,100 +278,12 @@ export function AboutPage() {
                   <CardContent className="p-6">
                     <img 
                       src={member.image} 
-                      alt={member.name}
-                      className="w-24 h-24 rounded-full mx-auto mb-4 object-cover"
+                      alt={member.role}
+                      className="w-32 h-32 rounded-full mx-auto mb-4 object-cover border-4 border-gray-200"
                     />
                     <h3 className="text-xl font-semibold text-gray-900 mb-1">{member.name}</h3>
                     <p className="text-blue-600 font-medium mb-3">{member.role}</p>
                     <p className="text-sm text-gray-600 mb-4">{member.bio}</p>
-                    <div className="flex justify-center space-x-3">
-                      {member.linkedin && (
-                        <a href={member.linkedin} className="text-blue-600 hover:text-blue-800">
-                          <Linkedin className="h-5 w-5" />
-                        </a>
-                      )}
-                      {member.github && (
-                        <a href={member.github} className="text-gray-600 hover:text-gray-800">
-                          <Github className="h-5 w-5" />
-                        </a>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Timeline */}
-      <section className="py-16 px-4 bg-white">
-        <div className="max-w-4xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">Our Journey</h2>
-            <p className="text-lg text-gray-600">From concept to life-saving platform</p>
-          </motion.div>
-
-          <div className="space-y-8">
-            {timeline.map((item, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, x: index % 2 === 0 ? -20 : 20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.8, delay: index * 0.1 }}
-                className="flex items-center space-x-6"
-              >
-                <div className="flex-shrink-0 w-20 text-right">
-                  <span className="text-2xl font-bold text-blue-600">{item.year}</span>
-                </div>
-                <div className="flex-shrink-0">
-                  <div className="w-4 h-4 bg-blue-500 rounded-full"></div>
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-xl font-semibold text-gray-900 mb-2">{item.title}</h3>
-                  <p className="text-gray-600">{item.description}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Partnerships */}
-      <section className="py-16 px-4 bg-gray-50">
-        <div className="max-w-6xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">Our Partners</h2>
-            <p className="text-lg text-gray-600">Collaborating with leading institutions worldwide</p>
-          </motion.div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {partnerships.map((partner, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: index * 0.1 }}
-              >
-                <Card className="text-center hover:shadow-lg transition-shadow">
-                  <CardContent className="p-6">
-                    <img 
-                      src={partner.logo} 
-                      alt={partner.name}
-                      className="w-full h-20 object-cover rounded mb-4"
-                    />
-                    <h3 className="font-semibold text-gray-900 mb-1">{partner.name}</h3>
-                    <p className="text-sm text-blue-600">{partner.type}</p>
                   </CardContent>
                 </Card>
               </motion.div>
@@ -426,11 +315,11 @@ export function AboutPage() {
                 </div>
                 <div className="flex items-center space-x-4">
                   <Phone className="h-6 w-6 text-blue-500" />
-                  <span className="text-gray-700">+1 (555) 123-4567</span>
+                  <span className="text-gray-700">+91 (040) 123-4567</span>
                 </div>
                 <div className="flex items-center space-x-4">
                   <MapPin className="h-6 w-6 text-blue-500" />
-                  <span className="text-gray-700">San Francisco, CA 94105</span>
+                  <span className="text-gray-700">Hyderabad, Telangana, India</span>
                 </div>
               </div>
 
@@ -484,7 +373,7 @@ export function AboutPage() {
                     onChange={(e) => setContactForm({...contactForm, message: e.target.value})}
                     required
                   />
-                  <Button type="submit" className="w-full medical-gradient text-white">
+                  <Button type="submit" className="w-full bg-[#0B1E3D] hover:bg-blue-600 text-white">
                     Send Message
                   </Button>
                 </form>

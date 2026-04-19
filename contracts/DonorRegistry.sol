@@ -40,7 +40,11 @@ contract DonorRegistry is MedLinkAccessControl {
         uint256 indexed donorId,
         address indexed donorAddress,
         string name,
-        BloodType bloodType
+        uint256 age,
+        BloodType bloodType,
+        OrganType[] organs,
+        string medicalHistoryHash,
+        uint256 timestamp
     );
     
     event DonorVerified(
@@ -114,7 +118,16 @@ contract DonorRegistry is MedLinkAccessControl {
         addressToDonorId[msg.sender] = donorId;
         donorsByBloodType[_bloodType].push(donorId);
 
-        emit DonorRegistered(donorId, msg.sender, _name, _bloodType);
+        emit DonorRegistered(
+            donorId,
+            msg.sender,
+            _name,
+            _age,
+            _bloodType,
+            _organs,
+            _medicalHistoryHash,
+            block.timestamp
+        );
     }
 
     /**

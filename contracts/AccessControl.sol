@@ -22,8 +22,24 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
     uint256 private patientCount;
 
     // Events
-    event EmergencyPause(address indexed admin);
-    event EmergencyUnpause(address indexed admin);
+    event RoleGranted(
+        bytes32 indexed role,
+        address indexed account,
+        address indexed grantedBy,
+        uint256 timestamp,
+        string roleName
+    );
+    
+    event RoleRevoked(
+        bytes32 indexed role,
+        address indexed account,
+        address indexed revokedBy,
+        uint256 timestamp,
+        string roleName
+    );
+    
+    event EmergencyPause(address indexed admin, uint256 timestamp);
+    event EmergencyUnpause(address indexed admin, uint256 timestamp);
 
     /**
      * @dev Constructor sets up the initial admin role
@@ -85,6 +101,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
         if (!hasRole(ADMIN_ROLE, account)) {
             grantRole(ADMIN_ROLE, account);
             adminCount++;
+            emit RoleGranted(ADMIN_ROLE, account, msg.sender, block.timestamp, "ADMIN");
         }
     }
 
@@ -97,6 +114,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
         if (!hasRole(DOCTOR_ROLE, account)) {
             grantRole(DOCTOR_ROLE, account);
             doctorCount++;
+            emit RoleGranted(DOCTOR_ROLE, account, msg.sender, block.timestamp, "DOCTOR");
         }
     }
 
@@ -109,6 +127,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
         if (!hasRole(PATIENT_ROLE, account)) {
             grantRole(PATIENT_ROLE, account);
             patientCount++;
+            emit RoleGranted(PATIENT_ROLE, account, msg.sender, block.timestamp, "PATIENT");
         }
     }
 
@@ -122,6 +141,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
         if (hasRole(ADMIN_ROLE, account)) {
             revokeRole(ADMIN_ROLE, account);
             adminCount--;
+            emit RoleRevoked(ADMIN_ROLE, account, msg.sender, block.timestamp, "ADMIN");
         }
     }
 
@@ -134,6 +154,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
         if (hasRole(DOCTOR_ROLE, account)) {
             revokeRole(DOCTOR_ROLE, account);
             doctorCount--;
+            emit RoleRevoked(DOCTOR_ROLE, account, msg.sender, block.timestamp, "DOCTOR");
         }
     }
 
@@ -146,6 +167,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
         if (hasRole(PATIENT_ROLE, account)) {
             revokeRole(PATIENT_ROLE, account);
             patientCount--;
+            emit RoleRevoked(PATIENT_ROLE, account, msg.sender, block.timestamp, "PATIENT");
         }
     }
 
@@ -154,7 +176,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
      */
     function emergencyPause() external onlyAdmin {
         _pause();
-        emit EmergencyPause(msg.sender);
+        emit EmergencyPause(msg.sender, block.timestamp);
     }
 
     /**
@@ -162,7 +184,7 @@ contract MedLinkAccessControl is AccessControl, Pausable, ReentrancyGuard {
      */
     function emergencyUnpause() external onlyAdmin {
         _unpause();
-        emit EmergencyUnpause(msg.sender);
+        emit EmergencyUnpause(msg.sender, block.timestamp);
     }
 
     /**

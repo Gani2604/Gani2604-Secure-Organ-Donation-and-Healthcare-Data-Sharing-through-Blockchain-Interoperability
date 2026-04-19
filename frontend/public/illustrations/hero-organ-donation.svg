@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1600" height="900" viewBox="0 0 1600 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#EEF2FF"/>
+    </linearGradient>
+    <radialGradient id="heartGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(800 420) rotate(90) scale(320 320)">
+      <stop offset="0" stop-color="#FF3B6B" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FF3B6B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="heart" x1="610" y1="280" x2="990" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF3B6B"/>
+      <stop offset="1" stop-color="#C81E3A"/>
+    </linearGradient>
+    <linearGradient id="hand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F4D7C5"/>
+      <stop offset="1" stop-color="#E7BFA8"/>
+    </linearGradient>
+    <filter id="softShadow" x="0" y="0" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#0F172A" flood-opacity="0.16"/>
+    </filter>
+    <filter id="glow" x="0" y="0" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="1 0 0 0 1  0 1 0 0 0.23  0 0 1 0 0.42  0 0 0 0.35 0" result="colored"/>
+      <feMerge>
+        <feMergeNode in="colored"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+
+  <!-- subtle medical rings -->
+  <circle cx="800" cy="420" r="360" stroke="#3B82F6" stroke-opacity="0.08" stroke-width="6"/>
+  <circle cx="800" cy="420" r="280" stroke="#22C55E" stroke-opacity="0.07" stroke-width="5"/>
+  <circle cx="800" cy="420" r="200" stroke="#0EA5E9" stroke-opacity="0.08" stroke-width="4"/>
+
+  <!-- heart glow -->
+  <circle cx="800" cy="420" r="320" fill="url(#heartGlow)"/>
+
+  <!-- hands (stylized) -->
+  <g filter="url(#softShadow)">
+    <!-- left hand -->
+    <path d="M330 610c60-74 140-116 230-125 112-11 189 43 240 86 26 22 44 44 56 62 10 15 6 35-10 44-15 9-37 18-63 25-68 17-171 28-312 8-66-9-120-29-154-55-18-14-20-40-7-55z" fill="url(#hand)"/>
+    <path d="M420 612c44-45 99-72 160-77 75-7 132 17 185 54" stroke="#D9A991" stroke-opacity="0.45" stroke-width="10" stroke-linecap="round"/>
+
+    <!-- right hand -->
+    <path d="M1270 610c-60-74-140-116-230-125-112-11-189 43-240 86-26 22-44 44-56 62-10 15-6 35 10 44 15 9 37 18 63 25 68 17 171 28 312 8 66-9 120-29 154-55 18-14 20-40 7-55z" fill="url(#hand)"/>
+    <path d="M1180 612c-44-45-99-72-160-77-75-7-132 17-185 54" stroke="#D9A991" stroke-opacity="0.45" stroke-width="10" stroke-linecap="round"/>
+  </g>
+
+  <!-- heart (no text) -->
+  <g filter="url(#glow)">
+    <path d="M800 662c-10 0-20-4-28-11-95-79-162-135-202-186-43-55-55-120-26-171 26-45 76-74 132-74 45 0 88 18 116 49 28-31 71-49 116-49 56 0 106 29 132 74 29 51 17 116-26 171-40 51-107 107-202 186-8 7-18 11-28 11z" fill="url(#heart)"/>
+  </g>
+
+  <!-- tiny network dots to match MedLink vibe -->
+  <g opacity="0.35">
+    <circle cx="510" cy="260" r="5" fill="#3B82F6"/>
+    <circle cx="1120" cy="250" r="5" fill="#22C55E"/>
+    <circle cx="1240" cy="420" r="4" fill="#0EA5E9"/>
+    <circle cx="360" cy="420" r="4" fill="#0EA5E9"/>
+    <circle cx="600" cy="170" r="4" fill="#22C55E"/>
+    <circle cx="980" cy="170" r="4" fill="#3B82F6"/>
+  </g>
+</svg>

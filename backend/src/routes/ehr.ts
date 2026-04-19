@@ -8,6 +8,8 @@ import { websocketService } from '../services/websocket';
 import { emailService } from '../services/email';
 import { User } from '../models/User';
 import { logger } from '../utils/logger';
+import { EHRUploadRecord } from '../models/EHRUploadRecord';
+import { EHRConsent } from '../models/EHRConsent';
 
 const router = express.Router();
 
@@ -34,11 +36,77 @@ const upload = multer({
   }
 });
 
-// In-memory storage
-const ehrRecords: any[] = [];
-const consentRecords: any[] = [];
-let recordIdCounter = 1;
-let consentIdCounter = 1;
+const isConsentExpired = (expiresAt?: string | null) => {
+  if (!expiresAt) return false;
+  const expires = new Date(expiresAt).getTime();
+  if (Number.isNaN(expires)) return false;
+  return expires <= Date.now();
+};
+
+const isTxHash = (value?: string) => typeof value === 'string' && /^0x[a-fA-F0-9]{64}$/.test(value.trim());
+
+const extractOnChainEhrHash = (details: any): string | null => {
+  if (!details) return null;
+
+  const functionArgs = details.functionArgs || {};
+  const fromFunction =
+    functionArgs._dataHash ||
+    functionArgs.dataHash ||
+    functionArgs._newDataHash ||
+    functionArgs.newDataHash;
+
+  if (typeof fromFunction === 'string' && fromFunction.trim()) {
+    return fromFunction.trim();
+  }
+
+  const events = Array.isArray(details.decodedEvents) ? details.decodedEvents : [];
+  for (const event of events) {
+    if (!event || event.contract !== 'EHRRegistry' || !event.args) continue;
+    const hashFromEvent = event.args.dataHash || event.args.newDataHash;
+    if (typeof hashFromEvent === 'string' && hashFromEvent.trim()) {
+      return hashFromEvent.trim();
+    }
+  }
+
+  return null;
+};
+
+const computeEhrIntegrity = async (record: any) => {
+  const encryptedBuffer = Buffer.from(String(record.encryptedFile || ''), 'base64');
+  const recomputedHash = crypto.createHash('sha256').update(encryptedBuffer).digest('hex');
+  const storedHash = String(record.fileHash || '').trim();
+  const txHash = String(record.txHash || '').trim();
+
+  const matchesStoredHash = !!storedHash && recomputedHash === storedHash;
+  let onChainHash: string | null = null;
+  let matchesOnChainHash: boolean | null = null;
+
+  if (isTxHash(txHash)) {
+    const txDetails = await BlockchainService.getTransactionDetails(txHash);
+    onChainHash = extractOnChainEhrHash(txDetails);
+    if (onChainHash) {
+      matchesOnChainHash = recomputedHash === onChainHash;
+    }
+  }
+
+  let status: 'verified' | 'mismatch' | 'unknown' = 'unknown';
+  if (!matchesStoredHash || matchesOnChainHash === false) {
+    status = 'mismatch';
+  } else if (matchesStoredHash && matchesOnChainHash === true) {
+    status = 'verified';
+  }
+
+  return {
+    status,
+    matchesStoredHash,
+    matchesOnChainHash,
+    recomputedHash,
+    storedHash: storedHash || null,
+    onChainHash,
+    txHash: txHash || null,
+    checkedAt: new Date().toISOString()
+  };
+};
 
 /**
  * POST /api/ehr/upload
@@ -52,7 +120,8 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req, res): 
       description,
       doctorAddress,
       hospitalName,
-      dateOfRecord
+      dateOfRecord,
+      skipAnchor
     } = req.body;
 
     if (!req.file) {
@@ -89,23 +158,43 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req, res): 
       .digest('hex');
 
     // Anchor record hash on-chain via EHRRegistry
-    const { txHash } = await BlockchainService.anchorEHRHashOnChain({
-      patientAddress,
-      dataHash: fileHash,
-      recordType: recordType,
-      // For now default to patient private key from env; advanced: pass doctor PK when uploading as doctor
-      uploaderPrivateKey: process.env.PATIENT_PRIVATE_KEY
-    });
-    const recordId = `EHR-${Date.now()}-${recordIdCounter}`;
+    let txHash = '';
+    let anchoredOnChain = false;
+    const shouldSkipAnchor =
+      skipAnchor === true ||
+      skipAnchor === 'true' ||
+      skipAnchor === '1' ||
+      skipAnchor === 1;
 
-    const record = {
-      id: recordIdCounter++,
+    if (shouldSkipAnchor) {
+      logger.info('✅ Skipping server-side blockchain anchoring (client will anchor via MetaMask)');
+    } else {
+      try {
+        const anchored = await BlockchainService.anchorEHRHashOnChain({
+          patientAddress,
+          dataHash: fileHash,
+          recordType: recordType,
+          // For now default to patient private key from env; advanced: pass doctor PK when uploading as doctor
+          uploaderPrivateKey: process.env.PATIENT_PRIVATE_KEY
+        });
+        txHash = anchored.txHash;
+        anchoredOnChain = true;
+      } catch (e: any) {
+        const isDev = (process.env.NODE_ENV || 'development') === 'development';
+        if (!isDev) throw e;
+        logger.warn('⚠️ DEV MODE: Blockchain anchoring failed; saving EHR off-chain only');
+        logger.warn(e?.message || e);
+      }
+    }
+    const recordId = `EHR-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+
+    const record = await EHRUploadRecord.create({
       recordId,
       patientAddress: patientAddress.toLowerCase(),
       doctorAddress: doctorAddress.toLowerCase(),
       recordType, // 'lab_report', 'prescription', 'scan', 'diagnosis', 'other'
-      description,
-      hospitalName,
+      description: description || '',
+      hospitalName: hospitalName || '',
       dateOfRecord: dateOfRecord || new Date().toISOString(),
       fileName: req.file.originalname,
       fileSize: req.file.size,
@@ -118,9 +207,7 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req, res): 
       txHash,
       isVerified: false,
       uploadedAt: new Date().toISOString()
-    };
-
-    ehrRecords.push(record);
+    });
 
     console.log(`✅ Medical record uploaded: ${recordId} for ${patientAddress}`);
 
@@ -130,7 +217,8 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req, res): 
       data: {
         recordId: record.recordId,
         fileHash: record.fileHash,
-        txHash: record.txHash
+        txHash: record.txHash,
+        anchoredOnChain
       }
     });
 
@@ -145,6 +233,58 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req, res): 
 });
 
 /**
+ * PUT /api/ehr/record/:recordId/tx
+ * Attach/update a blockchain txHash for an already uploaded record
+ * (Used when the client anchors via MetaMask after upload)
+ */
+router.put('/record/:recordId/tx', authMiddleware, async (req, res): Promise<any> => {
+  try {
+    const { recordId } = req.params;
+    const { txHash } = req.body as { txHash?: string };
+
+    if (!recordId) {
+      return res.status(400).json({ success: false, message: 'recordId is required' });
+    }
+
+    const normalizedTxHash = typeof txHash === 'string' ? txHash.trim() : '';
+    if (!/^0x[a-fA-F0-9]{64}$/.test(normalizedTxHash)) {
+      return res.status(400).json({ success: false, message: 'Invalid txHash' });
+    }
+
+    const record = await EHRUploadRecord.findOne({ recordId }).lean();
+    if (!record) {
+      return res.status(404).json({ success: false, message: 'Record not found' });
+    }
+
+    const requester = String((req as any).user?.walletAddress || '').toLowerCase();
+    const requesterRole = String((req as any).user?.role || '').toLowerCase();
+    const isAdmin = requesterRole === 'admin';
+
+    if (!isAdmin && requester && requester !== String(record.patientAddress || '').toLowerCase()) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update this record' });
+    }
+
+    const updated = await EHRUploadRecord.findOneAndUpdate(
+      { recordId },
+      { txHash: normalizedTxHash },
+      { new: true }
+    ).lean();
+
+    return res.json({
+      success: true,
+      message: 'Transaction hash attached',
+      data: {
+        recordId,
+        txHash: updated?.txHash
+      }
+    });
+  } catch (error: any) {
+    console.error('❌ Error attaching EHR tx hash:', error);
+    return res.status(500).json({ success: false, message: 'Failed to attach tx hash', error: error.message });
+  }
+});
+
+/**
  * GET /api/ehr/records/:patientAddress
  * Get all medical records for a patient
  */
@@ -152,17 +292,37 @@ router.get('/records/:patientAddress', authMiddleware, async (req, res): Promise
   try {
     const { patientAddress } = req.params;
 
-    const records = ehrRecords.filter(
-      r => r.patientAddress.toLowerCase() === patientAddress?.toLowerCase()
+    const normalizedAddress = patientAddress?.toLowerCase();
+    const records = await EHRUploadRecord.find({ patientAddress: normalizedAddress })
+      .sort({ uploadedAt: -1 })
+      .lean();
+
+    const recordsWithIntegrity = await Promise.all(
+      records.map(async (r: any) => {
+        const {
+          _id,
+          encryptedFile,
+          encryptionKey,
+          encryptionIv,
+          encryptionTag,
+          ...rest
+        } = r;
+
+        const integrity = await computeEhrIntegrity(r);
+
+        return {
+          id: String(_id),
+          ...rest,
+          canDecrypt: true,
+          integrity
+        };
+      })
     );
 
     return res.json({
       success: true,
-      count: records.length,
-      data: records.map(({ encryptedFile, encryptionKey, encryptionIv, encryptionTag, ...rest }) => ({
-        ...rest,
-        canDecrypt: true
-      }))
+      count: recordsWithIntegrity.length,
+      data: recordsWithIntegrity
     });
 
   } catch (error: any) {
@@ -184,7 +344,7 @@ router.get('/record/:recordId', authMiddleware, async (req, res): Promise<any> =
     const { recordId } = req.params;
     const { includeFile } = req.query;
 
-    const record = ehrRecords.find(r => r.recordId === recordId);
+    const record = await EHRUploadRecord.findOne({ recordId }).lean();
 
     if (!record) {
       return res.status(404).json({
@@ -192,6 +352,8 @@ router.get('/record/:recordId', authMiddleware, async (req, res): Promise<any> =
         message: 'Record not found'
       });
     }
+
+    const integrity = await computeEhrIntegrity(record);
 
     if (includeFile === 'true') {
       // Decrypt and send file
@@ -211,12 +373,19 @@ router.get('/record/:recordId', authMiddleware, async (req, res): Promise<any> =
 
       res.setHeader('Content-Type', record.mimeType);
       res.setHeader('Content-Disposition', `attachment; filename="${record.fileName}"`);
+      res.setHeader('X-EHR-Integrity-Status', integrity.status);
+      res.setHeader('X-EHR-Integrity-Matches-Stored', String(integrity.matchesStoredHash));
+      res.setHeader('X-EHR-Integrity-Matches-OnChain', String(integrity.matchesOnChainHash));
       return res.send(decryptedFile);
     } else {
-      const { encryptedFile, encryptionKey, encryptionIv, encryptionTag, ...rest } = record;
+      const { encryptedFile, encryptionKey, encryptionIv, encryptionTag, _id, ...rest } = record as any;
       return res.json({
         success: true,
-        data: rest
+        data: {
+          id: String(_id),
+          ...rest,
+          integrity
+        }
       });
     }
 
@@ -251,37 +420,67 @@ router.post('/consent/grant', authMiddleware, async (req, res): Promise<any> => 
       });
     }
 
-    const consentId = `CONSENT-${Date.now()}-${consentIdCounter}`;
+    const normalizedPatient = patientAddress.toLowerCase();
+    const normalizedDoctor = granteeAddress.toLowerCase();
 
-    // Chain consent grant (patient signature)
-    const { txHash } = await BlockchainService.grantEHRConsentOnChain({
-      doctorAddress: granteeAddress,
-      purpose: purpose || 'EHR access',
-      patientPrivateKey: process.env.PATIENT_PRIVATE_KEY
-    });
+    // If an active, unexpired consent already exists, return it
+    const existing = await EHRConsent.findOne({
+      patientAddress: normalizedPatient,
+      doctorAddress: normalizedDoctor,
+      isActive: true
+    }).lean();
 
-    const consent = {
-      id: consentIdCounter++,
+    if (existing && !isConsentExpired(existing.expiresAt)) {
+      return res.status(200).json({
+        success: true,
+        message: 'Consent already granted',
+        consent: existing
+      });
+    }
+
+    // If an active consent exists but is expired, mark it inactive
+    if (existing && isConsentExpired(existing.expiresAt)) {
+      await EHRConsent.updateOne(
+        { consentId: existing.consentId },
+        { $set: { isActive: false, revokedAt: new Date().toISOString() } }
+      );
+    }
+
+    const consentId = `CONSENT-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+
+    // Chain consent grant (patient signature) - Skip in dev mode if private key mismatch
+    let txHash = 'DEV_MODE_SKIP';
+    
+    try {
+      const result = await BlockchainService.grantEHRConsentOnChain({
+        doctorAddress: granteeAddress,
+        purpose: purpose || 'EHR access',
+        patientPrivateKey: process.env.PATIENT_PRIVATE_KEY
+      });
+      txHash = result.txHash;
+    } catch (blockchainError: any) {
+      console.warn('⚠️ Blockchain consent grant failed, proceeding with off-chain only:', blockchainError.message);
+      // In development, allow off-chain consent even if blockchain fails
+      if (process.env.NODE_ENV !== 'development') {
+        throw blockchainError;
+      }
+    }
+
+    const consent = await EHRConsent.create({
       consentId,
-      patientAddress: patientAddress.toLowerCase(),
-      granteeAddress: granteeAddress.toLowerCase(),
+      patientAddress: normalizedPatient,
+      doctorAddress: normalizedDoctor,
       recordIds: recordIds || 'all',
       grantedAt: new Date().toISOString(),
       expiresAt: expiresAt || null,
       isActive: true,
       txHash
-    };
-
-    consentRecords.push(consent);
+    });
 
     console.log(`✅ Consent granted: ${consentId} to ${granteeAddress}`);
 
     // Send real-time notification to doctor
-    websocketService.notifyConsentGranted(
-      granteeAddress.toLowerCase(),
-      patientAddress.toLowerCase(),
-      'Patient'
-    );
+    websocketService.notifyConsentGranted(normalizedDoctor, normalizedPatient, 'Patient');
 
     // Send email notification to doctor if email exists
     try {
@@ -290,12 +489,16 @@ router.post('/consent/grant', authMiddleware, async (req, res): Promise<any> => 
       });
       
       if (doctor && doctor.email) {
-        await emailService.sendConsentGrantedEmail(
+        const sent = await emailService.sendConsentGrantedEmail(
           doctor.email,
           doctor.name || 'Doctor',
           'Patient'
         );
-        logger.info(`Consent granted email sent to doctor ${doctor.email}`);
+        if (sent) {
+          logger.info(`Consent granted email sent to doctor ${doctor.email}`);
+        } else {
+          logger.warn(`Consent granted email skipped for doctor ${doctor.email}`);
+        }
       }
     } catch (emailError) {
       logger.warn(`Failed to send consent granted email: ${emailError}`);
@@ -329,10 +532,24 @@ router.get('/consent/:patientAddress', authMiddleware, async (req, res): Promise
   try {
     const { patientAddress } = req.params;
 
-    const consents = consentRecords.filter(
-      c => c.patientAddress.toLowerCase() === patientAddress?.toLowerCase() &&
-           c.isActive
-    );
+    const normalizedPatient = patientAddress?.toLowerCase();
+    const consentsRaw = await EHRConsent.find({
+      patientAddress: normalizedPatient,
+      isActive: true
+    })
+      .sort({ grantedAt: -1 })
+      .lean();
+
+    // Filter out expired consents and deactivate them
+    const expired = consentsRaw.filter(c => isConsentExpired(c.expiresAt));
+    if (expired.length) {
+      await EHRConsent.updateMany(
+        { consentId: { $in: expired.map(e => e.consentId) } },
+        { $set: { isActive: false, revokedAt: new Date().toISOString() } }
+      );
+    }
+
+    const consents = consentsRaw.filter(c => !isConsentExpired(c.expiresAt));
 
     return res.json({
       success: true,
@@ -359,27 +576,54 @@ router.put('/consent/revoke/:consentId', authMiddleware, async (req, res): Promi
     const { consentId } = req.params;
     const { patientAddress, granteeAddress } = req.body;
 
-    const consentIndex = consentRecords.findIndex(
-      c => c.consentId === consentId &&
-           c.patientAddress.toLowerCase() === patientAddress.toLowerCase()
-    );
+    if (!patientAddress) {
+      return res.status(400).json({
+        success: false,
+        message: 'patientAddress is required'
+      });
+    }
 
-    if (consentIndex === -1) {
+    const normalizedPatient = patientAddress.toLowerCase();
+    const consent = await EHRConsent.findOne({
+      consentId,
+      patientAddress: normalizedPatient,
+      isActive: true
+    }).lean();
+
+    if (!consent) {
       return res.status(404).json({
         success: false,
         message: 'Consent not found or unauthorized'
       });
     }
 
-    // Chain revoke consent (patient signature)
-    const { txHash } = await BlockchainService.revokeEHRConsentOnChain({
-      doctorAddress: granteeAddress || consentRecords[consentIndex].granteeAddress,
-      patientPrivateKey: process.env.PATIENT_PRIVATE_KEY
-    });
+    // Chain revoke consent (patient signature) - Skip in dev mode if private key mismatch
+    let txHash = 'DEV_MODE_SKIP';
+    
+    try {
+      const result = await BlockchainService.revokeEHRConsentOnChain({
+        doctorAddress: granteeAddress || consent.doctorAddress,
+        patientPrivateKey: process.env.PATIENT_PRIVATE_KEY
+      });
+      txHash = result.txHash;
+    } catch (blockchainError: any) {
+      console.warn('⚠️ Blockchain consent revoke failed, proceeding with off-chain only:', blockchainError.message);
+      // In development, allow off-chain revoke even if blockchain fails
+      if (process.env.NODE_ENV !== 'development') {
+        throw blockchainError;
+      }
+    }
 
-    consentRecords[consentIndex].isActive = false;
-    consentRecords[consentIndex].revokedAt = new Date().toISOString();
-    consentRecords[consentIndex].revokeTxHash = txHash;
+    await EHRConsent.updateOne(
+      { consentId },
+      {
+        $set: {
+          isActive: false,
+          revokedAt: new Date().toISOString(),
+          revokeTxHash: txHash
+        }
+      }
+    );
 
     console.log(`✅ Consent revoked: ${consentId}`);
 
@@ -408,18 +652,23 @@ router.put('/verify/:recordId', authMiddleware, async (req, res): Promise<any> =
     const { recordId } = req.params;
     const { verifiedBy } = req.body;
 
-    const recordIndex = ehrRecords.findIndex(r => r.recordId === recordId);
+    const updated = await EHRUploadRecord.updateOne(
+      { recordId },
+      {
+        $set: {
+          isVerified: true,
+          verifiedBy,
+          verifiedAt: new Date().toISOString()
+        }
+      }
+    );
 
-    if (recordIndex === -1) {
+    if (!updated.matchedCount) {
       return res.status(404).json({
         success: false,
         message: 'Record not found'
       });
     }
-
-    ehrRecords[recordIndex].isVerified = true;
-    ehrRecords[recordIndex].verifiedBy = verifiedBy;
-    ehrRecords[recordIndex].verifiedAt = new Date().toISOString();
 
     console.log(`✅ Record verified: ${recordId}`);
 
@@ -444,13 +693,18 @@ router.put('/verify/:recordId', authMiddleware, async (req, res): Promise<any> =
  */
 router.get('/all', authMiddleware, async (req, res): Promise<any> => {
   try {
+    const records = await EHRUploadRecord.find({}).sort({ uploadedAt: -1 }).lean();
     return res.json({
       success: true,
-      count: ehrRecords.length,
-      data: ehrRecords.map(({ encryptedFile, encryptionKey, encryptionIv, encryptionTag, ...rest }) => ({
-        ...rest,
-        fileSizeKB: rest.fileSize ? Math.round(rest.fileSize / 1024) : 0
-      }))
+      count: records.length,
+      data: records.map((r: any) => {
+        const { _id, encryptedFile, encryptionKey, encryptionIv, encryptionTag, ...rest } = r;
+        return {
+          id: String(_id),
+          ...rest,
+          fileSizeKB: rest.fileSize ? Math.round(rest.fileSize / 1024) : 0
+        };
+      })
     });
   } catch (error: any) {
     console.error('❌ Error fetching all records:', error);

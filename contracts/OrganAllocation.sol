@@ -54,7 +54,10 @@ contract OrganAllocation is MedLinkAccessControl {
         uint256 indexed requestId,
         address indexed patientAddress,
         DonorRegistry.OrganType organType,
-        Urgency urgency
+        Urgency urgency,
+        DonorRegistry.BloodType bloodType,
+        string medicalNotes,
+        uint256 timestamp
     );
     
     event OrganMatched(
@@ -184,7 +187,15 @@ contract OrganAllocation is MedLinkAccessControl {
         requestsByOrgan[_organType].push(requestId);
         requestsByUrgency[_urgency].push(requestId);
 
-        emit RequestCreated(requestId, msg.sender, _organType, _urgency);
+        emit RequestCreated(
+            requestId,
+            msg.sender,
+            _organType,
+            _urgency,
+            _bloodType,
+            _medicalNotes,
+            block.timestamp
+        );
     }
 
     /**

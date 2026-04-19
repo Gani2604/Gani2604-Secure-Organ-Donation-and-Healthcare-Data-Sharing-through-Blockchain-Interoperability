@@ -21,6 +21,7 @@ export function EHRUpload({ onUpload, records }: EHRUploadProps) {
   const [selectedRecord, setSelectedRecord] = useState<EHRRecord | null>(null)
   const [showShareModal, setShowShareModal] = useState(false)
   const [doctorAddress, setDoctorAddress] = useState('')
+  const [actionError, setActionError] = useState<string>('')
   const [formData, setFormData] = useState<EHRUploadForm>({
     recordType: '',
     description: '',
@@ -30,17 +31,32 @@ export function EHRUpload({ onUpload, records }: EHRUploadProps) {
   const handleViewRecord = async (record: EHRRecord) => {
     try {
       console.log('📄 Viewing record:', record.recordId)
-      
-      // For now, just show record details
-      setSelectedRecord(record)
-      alert(`📄 Record Details\n\nRecord ID: ${record.recordId}\nType: ${record.recordType}\nHash: ${record.recordHash}\nUploaded: ${new Date(record.createdAt).toLocaleDateString()}\n\n✅ Record is stored securely on blockchain`)
-      
-      // TODO: Implement actual file view/download via backend
-      // const result = await apiService.getMedicalRecord(record.recordId, true)
-      // Open file in new tab or download
+      setActionError('')
+
+      const result = await apiService.getMedicalRecord(record.recordId, true)
+      if (!result || typeof result !== 'object' || !('blob' in result)) {
+        throw new Error('Failed to download medical record')
+      }
+
+      const { blob, filename } = result as { blob: Blob; filename: string }
+      const fileUrl = URL.createObjectURL(blob)
+
+      const opened = window.open(fileUrl, '_blank', 'noopener,noreferrer')
+      if (!opened) {
+        // Popup blocked - fall back to download
+        const a = document.createElement('a')
+        a.href = fileUrl
+        a.download = filename || 'medical_record'
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      }
+
+      // Revoke after a short delay so the new tab has time to load the blob
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 30_000)
     } catch (error) {
       console.error('❌ Error viewing record:', error)
-      alert('Failed to view record')
+      setActionError('Failed to open medical record. Please try again.')
     }
   }
 
@@ -54,6 +70,7 @@ export function EHRUpload({ onUpload, records }: EHRUploadProps) {
     
     try {
       console.log('🔗 Sharing record with doctor:', doctorAddress)
+      setActionError('')
       
       // Call backend to grant consent
       await apiService.grantMedicalRecordConsent({
@@ -61,15 +78,16 @@ export function EHRUpload({ onUpload, records }: EHRUploadProps) {
         granteeAddress: doctorAddress,
         recordIds: [selectedRecord.id]
       })
-      
-      alert(`✅ Access granted!\n\nRecord "${selectedRecord.recordType}" has been shared with\n${doctorAddress}`)
+
+      // Keep existing simple UX for now (no browser alert)
+      setActionError(`Access granted. Record shared with ${doctorAddress}.`)
       
       setShowShareModal(false)
       setDoctorAddress('')
       setSelectedRecord(null)
     } catch (error) {
       console.error('❌ Error sharing record:', error)
-      alert('Failed to share record')
+      setActionError('Failed to share record. Please try again.')
     }
   }
 
@@ -144,6 +162,11 @@ export function EHRUpload({ onUpload, records }: EHRUploadProps) {
 
   return (
     <div className="space-y-6">
+      {actionError && (
+        <div className="p-3 rounded-md border border-gray-200 bg-gray-50 text-sm text-gray-700">
+          {actionError}
+        </div>
+      )}
       {/* Upload Form */}
       <Card className="w-full">
         <CardHeader>

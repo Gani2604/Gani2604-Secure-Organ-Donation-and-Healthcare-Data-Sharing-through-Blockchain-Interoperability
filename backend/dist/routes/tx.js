@@ -9,6 +9,22 @@ const devAuth_1 = require("../middleware/devAuth");
 const blockchain_1 = require("../utils/blockchain");
 const router = express_1.default.Router();
 const authMiddleware = process.env.NODE_ENV === 'development' ? devAuth_1.devAuthBypass : auth_1.authenticate;
+const stringifyBigInt = (obj) => {
+    if (obj === null || obj === undefined)
+        return obj;
+    if (typeof obj === 'bigint')
+        return obj.toString();
+    if (Array.isArray(obj))
+        return obj.map(stringifyBigInt);
+    if (typeof obj === 'object') {
+        const result = {};
+        for (const key in obj) {
+            result[key] = stringifyBigInt(obj[key]);
+        }
+        return result;
+    }
+    return obj;
+};
 router.get('/:hash', authMiddleware, async (req, res) => {
     try {
         const { hash } = req.params;
@@ -16,7 +32,7 @@ router.get('/:hash', authMiddleware, async (req, res) => {
             return res.status(400).json({ success: false, message: 'Invalid tx hash' });
         }
         const receipt = await blockchain_1.BlockchainService.verifyTransaction(hash);
-        return res.json({ success: true, data: receipt });
+        return res.json({ success: true, data: stringifyBigInt(receipt) });
     }
     catch (error) {
         console.error('❌ Error fetching tx receipt:', error);
@@ -30,7 +46,7 @@ router.get('/:hash/details', authMiddleware, async (req, res) => {
             return res.status(400).json({ success: false, message: 'Invalid tx hash' });
         }
         const details = await blockchain_1.BlockchainService.getTransactionDetails(hash);
-        return res.json({ success: true, data: details });
+        return res.json({ success: true, data: stringifyBigInt(details) });
     }
     catch (error) {
         console.error('❌ Error decoding tx:', error);

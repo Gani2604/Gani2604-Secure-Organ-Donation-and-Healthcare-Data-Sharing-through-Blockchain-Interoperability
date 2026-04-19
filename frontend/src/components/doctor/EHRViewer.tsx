@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useWallet } from '@/hooks/useWallet'
+import { API_BASE_URL } from '@/utils/constants'
 
 interface EHRData {
   id: string
@@ -33,51 +34,6 @@ export function EHRViewer({ patientAddress, onClose }: EHRViewerProps) {
   const [isDecrypting, setIsDecrypting] = useState(false)
   const [viewMode, setViewMode] = useState<'list' | 'fhir' | 'formatted'>('list')
 
-  // Mock EHR data
-  const mockEHRData: EHRData[] = [
-    {
-      id: '1',
-      recordId: 'EHR-001',
-      patientAddress: patientAddress || '',
-      patientName: 'John Doe',
-      recordType: 'General Checkup',
-      createdAt: new Date().toISOString(),
-      doctorAddress: address || '',
-      isDecrypted: false,
-      fhirData: {
-        resourceType: 'Patient',
-        id: 'patient-1',
-        name: [{ family: 'Doe', given: ['John'] }],
-        gender: 'male',
-        birthDate: '1985-05-15'
-      },
-      observations: [
-        { type: 'Blood Pressure', value: '120/80 mmHg', date: new Date().toISOString() },
-        { type: 'Heart Rate', value: '72 bpm', date: new Date().toISOString() },
-        { type: 'Temperature', value: '98.6°F', date: new Date().toISOString() }
-      ],
-      medications: [
-        { name: 'Lisinopril', dosage: '10mg daily', prescribedDate: new Date().toISOString() }
-      ],
-      allergies: ['Penicillin', 'Shellfish'],
-      procedures: []
-    },
-    {
-      id: '2',
-      recordId: 'EHR-002',
-      patientAddress: patientAddress || '',
-      patientName: 'John Doe',
-      recordType: 'Lab Results',
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      doctorAddress: '0x9876543210987654321098765432109876543210',
-      isDecrypted: false,
-      observations: [
-        { type: 'Cholesterol', value: '180 mg/dL', date: new Date().toISOString() },
-        { type: 'Blood Sugar', value: '95 mg/dL', date: new Date().toISOString() }
-      ]
-    }
-  ]
-
   useEffect(() => {
     if (patientAddress) {
       loadEHRData()
@@ -89,14 +45,24 @@ export function EHRViewer({ patientAddress, onClose }: EHRViewerProps) {
     try {
       console.log('🔄 Loading EHR data for patient:', patientAddress)
       
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      // Fetch real EHR data from API
+      const response = await fetch(`${API_BASE_URL}/doctor/ehr/${patientAddress}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
       
-      setEhrData(mockEHRData)
-      console.log('✅ EHR data loaded successfully')
-      alert(`✅ EHR data loaded for ${patientAddress?.slice(0, 10)}...\n🔗 This creates a Ganache access log!\n📊 Check Ganache for access transaction.`)
+      if (response.ok) {
+        const result = await response.json();
+        setEhrData(result.data?.records || []);
+        console.log('✅ EHR data loaded successfully');
+      } else {
+        setEhrData([]);
+        console.log('⚠️ No EHR data available');
+      }
     } catch (error) {
       console.error('Failed to load EHR data:', error)
+      setEhrData([]);
       alert('❌ Failed to load EHR data. Please try again.')
     } finally {
       setIsLoading(false)
@@ -129,7 +95,7 @@ export function EHRViewer({ patientAddress, onClose }: EHRViewerProps) {
     console.log('📄 Generating PDF for record:', record.recordId)
     alert(`📄 PDF generation started for ${record.recordId}\n🔗 This creates a Ganache transaction!\n📊 Download activity logged.`)
     
-    // Mock PDF content
+    // Generate PDF content from actual record data
     const pdfContent = `EHR Report - ${record.recordType}\nPatient: ${record.patientName}\nRecord ID: ${record.recordId}\nDate: ${new Date(record.createdAt).toLocaleDateString()}`
     const blob = new Blob([pdfContent], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)

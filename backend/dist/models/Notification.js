@@ -105,7 +105,7 @@ const NotificationSchema = new mongoose_1.Schema({
     },
     expiresAt: {
         type: Date,
-        index: true
+        index: false
     }
 }, {
     timestamps: true,

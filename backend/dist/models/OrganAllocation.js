@@ -42,6 +42,14 @@ const OrganAllocationSchema = new mongoose_1.Schema({
         unique: true,
         index: true
     },
+    requestId: {
+        type: String,
+        index: true
+    },
+    donorPledgeId: {
+        type: String,
+        index: true
+    },
     patientAddress: {
         type: String,
         required: true,
@@ -49,6 +57,7 @@ const OrganAllocationSchema = new mongoose_1.Schema({
         index: true
     },
     patientName: String,
+    patientAge: Number,
     donorAddress: {
         type: String,
         required: true,
@@ -81,10 +90,25 @@ const OrganAllocationSchema = new mongoose_1.Schema({
         min: 0,
         max: 100
     },
+    bloodTypeMatch: {
+        type: String,
+        enum: ['perfect', 'compatible', 'incompatible'],
+        default: 'compatible'
+    },
+    suggestedBy: {
+        type: String,
+        lowercase: true,
+        index: true
+    },
+    suggestedByName: String,
+    suggestionDate: Date,
+    doctorRemarks: String,
+    adminRemarks: String,
+    rejectionReason: String,
     status: {
         type: String,
         required: true,
-        enum: ['pending', 'approved', 'in-transit', 'completed', 'cancelled', 'rejected'],
+        enum: ['pending', 'approved', 'rejected', 'in-transit', 'completed', 'cancelled'],
         default: 'pending',
         index: true
     },
@@ -93,6 +117,16 @@ const OrganAllocationSchema = new mongoose_1.Schema({
         required: true,
         default: Date.now,
         index: true
+    },
+    approvedAt: Date,
+    approvedBy: {
+        type: String,
+        lowercase: true
+    },
+    rejectedAt: Date,
+    rejectedBy: {
+        type: String,
+        lowercase: true
     },
     scheduledSurgeryDate: Date,
     completedAt: Date,

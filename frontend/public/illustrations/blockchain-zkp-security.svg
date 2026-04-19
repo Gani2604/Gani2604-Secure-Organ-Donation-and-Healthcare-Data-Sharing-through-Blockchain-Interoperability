@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="800" viewBox="0 0 1200 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#071024"/>
+      <stop offset="1" stop-color="#0B1B3A"/>
+    </linearGradient>
+    <linearGradient id="block" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F2A5C"/>
+      <stop offset="1" stop-color="#0B1F46"/>
+    </linearGradient>
+    <linearGradient id="neon" x1="240" y1="400" x2="960" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22C55E" stop-opacity="0.75"/>
+      <stop offset="0.5" stop-color="#0EA5E9" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#3B82F6" stop-opacity="0.75"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="softShadow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="20" stdDeviation="18" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="800" fill="url(#bg)"/>
+
+  <!-- neon grid dots -->
+  <g opacity="0.25">
+    <circle cx="120" cy="120" r="3" fill="#60A5FA"/>
+    <circle cx="220" cy="160" r="3" fill="#34D399"/>
+    <circle cx="320" cy="120" r="3" fill="#38BDF8"/>
+    <circle cx="1020" cy="160" r="3" fill="#60A5FA"/>
+    <circle cx="1080" cy="220" r="3" fill="#34D399"/>
+    <circle cx="980" cy="240" r="3" fill="#38BDF8"/>
+    <circle cx="160" cy="640" r="3" fill="#38BDF8"/>
+    <circle cx="240" cy="700" r="3" fill="#34D399"/>
+    <circle cx="1060" cy="680" r="3" fill="#60A5FA"/>
+  </g>
+
+  <!-- blockchain blocks -->
+  <g filter="url(#softShadow)">
+    <rect x="240" y="310" width="220" height="160" rx="26" fill="url(#block)" stroke="#1E3A8A" stroke-opacity="0.6"/>
+    <rect x="490" y="260" width="220" height="160" rx="26" fill="url(#block)" stroke="#1E3A8A" stroke-opacity="0.6"/>
+    <rect x="740" y="310" width="220" height="160" rx="26" fill="url(#block)" stroke="#1E3A8A" stroke-opacity="0.6"/>
+  </g>
+
+  <!-- connecting neon lines -->
+  <g filter="url(#glow)">
+    <path d="M460 390H490" stroke="url(#neon)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M710 340H740" stroke="url(#neon)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M600 420V520" stroke="url(#neon)" stroke-width="10" stroke-linecap="round" opacity="0.7"/>
+  </g>
+
+  <!-- central lock (security) -->
+  <g filter="url(#glow)">
+    <path d="M600 560c-46 0-84-38-84-84v-40c0-46 38-84 84-84s84 38 84 84v40c0 46-38 84-84 84z" fill="#0B1229" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="6"/>
+    <rect x="536" y="442" width="128" height="96" rx="26" fill="#0EA5E9" opacity="0.9"/>
+    <path d="M558 442v-26c0-23 19-42 42-42h0c23 0 42 19 42 42v26" stroke="#0EA5E9" stroke-width="12" stroke-linecap="round" opacity="0.55"/>
+    <circle cx="600" cy="490" r="10" fill="#FFFFFF" opacity="0.95"/>
+    <path d="M600 500v20" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0.9"/>
+  </g>
+
+  <!-- ZKP-style ring (abstract proof) -->
+  <g opacity="0.55" filter="url(#glow)">
+    <circle cx="600" cy="420" r="220" stroke="#22C55E" stroke-opacity="0.28" stroke-width="8"/>
+    <circle cx="600" cy="420" r="160" stroke="#60A5FA" stroke-opacity="0.26" stroke-width="6"/>
+    <circle cx="600" cy="420" r="100" stroke="#38BDF8" stroke-opacity="0.24" stroke-width="5"/>
+  </g>
+</svg>

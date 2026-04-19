@@ -7,6 +7,10 @@ import { ZKProofType } from '../config/constants';
 export interface IZKProof extends Document {
   patientAddress: string;
   proofType: ZKProofType;
+  organType?: string;
+  // Result fields populated after verification
+  proofValid?: boolean;
+  eligible?: boolean;
   proofData: {
     proof: any; // ZK proof object
     publicSignals: any[]; // Public signals array
@@ -44,6 +48,25 @@ const ZKProofSchema = new Schema<IZKProof>({
     type: String,
     enum: Object.values(ZKProofType),
     required: true,
+    index: true
+  },
+
+  organType: {
+    type: String,
+    trim: true,
+    uppercase: true,
+    index: true
+  },
+
+  proofValid: {
+    type: Boolean,
+    default: undefined,
+    index: true
+  },
+
+  eligible: {
+    type: Boolean,
+    default: undefined,
     index: true
   },
   
@@ -98,7 +121,7 @@ const ZKProofSchema = new Schema<IZKProof>({
   expiresAt: {
     type: Date,
     required: true,
-    index: true
+    index: false
   },
   
   verifiedAt: {

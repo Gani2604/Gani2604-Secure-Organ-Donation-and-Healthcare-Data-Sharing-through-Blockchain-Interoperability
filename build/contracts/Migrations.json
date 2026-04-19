@@ -12,8 +12,7 @@
         }
       ],
       "stateMutability": "view",
-      "type": "function",
-      "constant": true
+      "type": "function"
     },
     {
       "inputs": [],
@@ -26,8 +25,7 @@
         }
       ],
       "stateMutability": "view",
-      "type": "function",
-      "constant": true
+      "type": "function"
     },
     {
       "inputs": [
@@ -676,15 +674,15 @@
     "absolutePath": "project:/contracts/Migrations.sol",
     "exportedSymbols": {
       "Migrations": [
-        4562
+        4676
       ]
     },
-    "id": 4563,
+    "id": 4677,
     "license": "MIT",
     "nodeType": "SourceUnit",
     "nodes": [
       {
-        "id": 4531,
+        "id": 4645,
         "literals": [
           "solidity",
           "^",
@@ -701,9 +699,9 @@
         "contractDependencies": [],
         "contractKind": "contract",
         "fullyImplemented": true,
-        "id": 4562,
+        "id": 4676,
         "linearizedBaseContracts": [
-          4562
+          4676
         ],
         "name": "Migrations",
         "nameLocation": "69:10:13",
@@ -712,12 +710,12 @@
           {
             "constant": false,
             "functionSelector": "8da5cb5b",
-            "id": 4535,
+            "id": 4649,
             "mutability": "mutable",
             "name": "owner",
             "nameLocation": "102:5:13",
             "nodeType": "VariableDeclaration",
-            "scope": 4562,
+            "scope": 4676,
             "src": "87:33:13",
             "stateVariable": true,
             "storageLocation": "default",
@@ -726,7 +724,7 @@
               "typeString": "address"
             },
             "typeName": {
-              "id": 4532,
+              "id": 4646,
               "name": "address",
               "nodeType": "ElementaryTypeName",
               "src": "87:7:13",
@@ -738,7 +736,7 @@
             },
             "value": {
               "expression": {
-                "id": 4533,
+                "id": 4647,
                 "name": "msg",
                 "nodeType": "Identifier",
                 "overloadedDeclarations": [],
@@ -749,7 +747,7 @@
                   "typeString": "msg"
                 }
               },
-              "id": 4534,
+              "id": 4648,
               "isConstant": false,
               "isLValue": false,
               "isPure": false,
@@ -768,12 +766,12 @@
           {
             "constant": false,
             "functionSelector": "445df0ac",
-            "id": 4537,
+            "id": 4651,
             "mutability": "mutable",
             "name": "last_completed_migration",
             "nameLocation": "139:24:13",
             "nodeType": "VariableDeclaration",
-            "scope": 4562,
+            "scope": 4676,
             "src": "127:36:13",
             "stateVariable": true,
             "storageLocation": "default",
@@ -782,7 +780,7 @@
               "typeString": "uint256"
             },
             "typeName": {
-              "id": 4536,
+              "id": 4650,
               "name": "uint",
               "nodeType": "ElementaryTypeName",
               "src": "127:4:13",
@@ -795,7 +793,7 @@
           },
           {
             "body": {
-              "id": 4548,
+              "id": 4662,
               "nodeType": "Block",
               "src": "194:151:13",
               "statements": [
@@ -807,14 +805,14 @@
                           "typeIdentifier": "t_address",
                           "typeString": "address"
                         },
-                        "id": 4543,
+                        "id": 4657,
                         "isConstant": false,
                         "isLValue": false,
                         "isPure": false,
                         "lValueRequested": false,
                         "leftExpression": {
                           "expression": {
-                            "id": 4540,
+                            "id": 4654,
                             "name": "msg",
                             "nodeType": "Identifier",
                             "overloadedDeclarations": [],
@@ -825,7 +823,7 @@
                               "typeString": "msg"
                             }
                           },
-                          "id": 4541,
+                          "id": 4655,
                           "isConstant": false,
                           "isLValue": false,
                           "isPure": false,
@@ -842,11 +840,11 @@
                         "nodeType": "BinaryOperation",
                         "operator": "==",
                         "rightExpression": {
-                          "id": 4542,
+                          "id": 4656,
                           "name": "owner",
                           "nodeType": "Identifier",
                           "overloadedDeclarations": [],
-                          "referencedDeclaration": 4535,
+                          "referencedDeclaration": 4649,
                           "src": "241:5:13",
                           "typeDescriptions": {
                             "typeIdentifier": "t_address",
@@ -861,7 +859,7 @@
                       },
                       {
                         "hexValue": "546869732066756e6374696f6e206973207265737472696374656420746f2074686520636f6e74726163742773206f776e6572",
-                        "id": 4544,
+                        "id": 4658,
                         "isConstant": false,
                         "isLValue": false,
                         "isPure": true,
@@ -887,7 +885,7 @@
                           "typeString": "literal_string \"This function is restricted to the contract's owner\""
                         }
                       ],
-                      "id": 4539,
+                      "id": 4653,
                       "name": "require",
                       "nodeType": "Identifier",
                       "overloadedDeclarations": [
@@ -901,7 +899,7 @@
                         "typeString": "function (bool,string memory) pure"
                       }
                     },
-                    "id": 4545,
+                    "id": 4659,
                     "isConstant": false,
                     "isLValue": false,
                     "isPure": false,
@@ -917,23 +915,23 @@
                       "typeString": "tuple()"
                     }
                   },
-                  "id": 4546,
+                  "id": 4660,
                   "nodeType": "ExpressionStatement",
                   "src": "205:120:13"
                 },
                 {
-                  "id": 4547,
+                  "id": 4661,
                   "nodeType": "PlaceholderStatement",
                   "src": "336:1:13"
                 }
               ]
             },
-            "id": 4549,
+            "id": 4663,
             "name": "restricted",
             "nameLocation": "181:10:13",
             "nodeType": "ModifierDefinition",
             "parameters": {
-              "id": 4538,
+              "id": 4652,
               "nodeType": "ParameterList",
               "parameters": [],
               "src": "191:2:13"
@@ -944,23 +942,23 @@
           },
           {
             "body": {
-              "id": 4560,
+              "id": 4674,
               "nodeType": "Block",
               "src": "409:55:13",
               "statements": [
                 {
                   "expression": {
-                    "id": 4558,
+                    "id": 4672,
                     "isConstant": false,
                     "isLValue": false,
                     "isPure": false,
                     "lValueRequested": false,
                     "leftHandSide": {
-                      "id": 4556,
+                      "id": 4670,
                       "name": "last_completed_migration",
                       "nodeType": "Identifier",
                       "overloadedDeclarations": [],
-                      "referencedDeclaration": 4537,
+                      "referencedDeclaration": 4651,
                       "src": "420:24:13",
                       "typeDescriptions": {
                         "typeIdentifier": "t_uint256",
@@ -970,11 +968,11 @@
                     "nodeType": "Assignment",
                     "operator": "=",
                     "rightHandSide": {
-                      "id": 4557,
+                      "id": 4671,
                       "name": "completed",
                       "nodeType": "Identifier",
                       "overloadedDeclarations": [],
-                      "referencedDeclaration": 4551,
+                      "referencedDeclaration": 4665,
                       "src": "447:9:13",
                       "typeDescriptions": {
                         "typeIdentifier": "t_uint256",
@@ -987,28 +985,28 @@
                       "typeString": "uint256"
                     }
                   },
-                  "id": 4559,
+                  "id": 4673,
                   "nodeType": "ExpressionStatement",
                   "src": "420:36:13"
                 }
               ]
             },
             "functionSelector": "fdacd576",
-            "id": 4561,
+            "id": 4675,
             "implemented": true,
             "kind": "function",
             "modifiers": [
               {
-                "id": 4554,
+                "id": 4668,
                 "kind": "modifierInvocation",
                 "modifierName": {
-                  "id": 4553,
+                  "id": 4667,
                   "name": "restricted",
                   "nameLocations": [
                     "398:10:13"
                   ],
                   "nodeType": "IdentifierPath",
-                  "referencedDeclaration": 4549,
+                  "referencedDeclaration": 4663,
                   "src": "398:10:13"
                 },
                 "nodeType": "ModifierInvocation",
@@ -1019,17 +1017,17 @@
             "nameLocation": "362:12:13",
             "nodeType": "FunctionDefinition",
             "parameters": {
-              "id": 4552,
+              "id": 4666,
               "nodeType": "ParameterList",
               "parameters": [
                 {
                   "constant": false,
-                  "id": 4551,
+                  "id": 4665,
                   "mutability": "mutable",
                   "name": "completed",
                   "nameLocation": "380:9:13",
                   "nodeType": "VariableDeclaration",
-                  "scope": 4561,
+                  "scope": 4675,
                   "src": "375:14:13",
                   "stateVariable": false,
                   "storageLocation": "default",
@@ -1038,7 +1036,7 @@
                     "typeString": "uint256"
                   },
                   "typeName": {
-                    "id": 4550,
+                    "id": 4664,
                     "name": "uint",
                     "nodeType": "ElementaryTypeName",
                     "src": "375:4:13",
@@ -1053,19 +1051,19 @@
               "src": "374:16:13"
             },
             "returnParameters": {
-              "id": 4555,
+              "id": 4669,
               "nodeType": "ParameterList",
               "parameters": [],
               "src": "409:0:13"
             },
-            "scope": 4562,
+            "scope": 4676,
             "src": "353:111:13",
             "stateMutability": "nonpayable",
             "virtual": false,
             "visibility": "public"
           }
         ],
-        "scope": 4563,
+        "scope": 4677,
         "src": "60:407:13",
         "usedErrors": []
       }
@@ -1080,19 +1078,24 @@
     "5777": {
       "events": {},
       "links": {},
-      "address": "0x10980028dE64eaf6E4Aa04fdbD8020c1ad0C0fE0",
-      "transactionHash": "0x26e47da099db04da8e556a0c8869649bad1f1d92cc0bb7e27e6dd05c977858d2"
+      "address": "0x8f39B8a3E4BD3504897438622E43B3A28a62EeBC",
+      "transactionHash": "0x800ce508a55aa30149a6e438dd97080af19168d83930cbb9f2a80177d4ca0c2e"
     },
     "1760265655550": {
       "events": {},
       "links": {},
       "address": "0xe78A0F7E598Cc8b0Bb87894B0F60dD2a88d6a8Ab",
       "transactionHash": "0xd8aa753e2b4b151f2ccec3d5796b61a0a6438abd91dd8d08dfaa19399921c428"
+    },
+    "1770051306833": {
+      "events": {},
+      "links": {},
+      "address": "0xDb56f2e9369E0D7bD191099125a3f6C370F8ed15",
+      "transactionHash": "0x1ba5ed284bd70f07fab9cca9be18478c379b831a32db8be77702539d6fa88b31"
     }
   },
   "schemaVersion": "3.4.16",
-  "updatedAt": "2026-01-29T17:02:59.883Z",
-  "networkType": "ethereum",
+  "updatedAt": "2026-02-05T07:24:08.578Z",
   "devdoc": {
     "kind": "dev",
     "methods": {},

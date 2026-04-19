@@ -2,6 +2,8 @@ import mongoose, { Document } from 'mongoose';
 import { BloodType, OrganType, DonorStatus } from '../config/constants';
 export interface IDonorPledge extends Document {
     donorAddress: string;
+    registeredBy?: string;
+    relation?: string;
     name: string;
     age: number;
     bloodType: BloodType;

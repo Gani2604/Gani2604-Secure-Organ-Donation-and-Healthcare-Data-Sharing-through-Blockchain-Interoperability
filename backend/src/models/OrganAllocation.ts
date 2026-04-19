@@ -6,6 +6,7 @@ export interface IOrganAllocation extends Document {
   donorPledgeId?: string; // Link to DonorPledge
   patientAddress: string;
   patientName?: string;
+  patientAge?: number;
   donorAddress: string;
   donorName?: string;
   organType: string;
@@ -62,6 +63,7 @@ const OrganAllocationSchema = new Schema<IOrganAllocation>(
       index: true
     },
     patientName: String,
+    patientAge: Number,
     donorAddress: {
       type: String,
       required: true,

@@ -44,6 +44,19 @@ const OrganRequestSchema = new mongoose_1.Schema({
         match: /^0x[a-fA-F0-9]{40}$/,
         index: true
     },
+    patientName: {
+        type: String,
+        trim: true
+    },
+    age: {
+        type: Number,
+        min: 0,
+        max: 150
+    },
+    contactPhone: {
+        type: String,
+        trim: true
+    },
     organType: {
         type: Number,
         enum: Object.values(constants_1.OrganType).filter(v => typeof v === 'number'),
@@ -75,6 +88,16 @@ const OrganRequestSchema = new mongoose_1.Schema({
         type: mongoose_1.Schema.Types.ObjectId,
         ref: 'DonorPledge',
         index: true
+    },
+    excludedDonorPledgeIds: {
+        type: [mongoose_1.Schema.Types.ObjectId],
+        ref: 'DonorPledge',
+        default: []
+    },
+    excludedDonorAddresses: {
+        type: [String],
+        default: [],
+        lowercase: true
     },
     blockchainTxHash: {
         type: String,
@@ -129,6 +152,7 @@ OrganRequestSchema.index({ organType: 1, bloodType: 1, status: 1 });
 OrganRequestSchema.index({ hospitalId: 1, status: 1 });
 OrganRequestSchema.index({ priority: -1, createdAt: 1 });
 OrganRequestSchema.index({ patientAddress: 1, status: 1 });
+OrganRequestSchema.index({ status: 1, excludedDonorPledgeIds: 1 });
 OrganRequestSchema.pre('save', function (next) {
     if (this.patientAddress) {
         this.patientAddress = this.patientAddress.toLowerCase();

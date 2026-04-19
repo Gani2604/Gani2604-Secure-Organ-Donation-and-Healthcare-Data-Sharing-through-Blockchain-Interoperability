@@ -8,12 +8,12 @@ import { apiService } from '@/services/api'
 
 export function PledgeStatusPage() {
   const { address } = useWalletStore()
-  const [pledge, setPledge] = useState<Donor | null>(null)
+  const [pledges, setPledges] = useState<Donor[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string>('')
 
   useEffect(() => {
-    const fetchPledge = async () => {
+    const fetchPledges = async () => {
       if (!address) {
         setLoading(false)
         return
@@ -23,7 +23,7 @@ export function PledgeStatusPage() {
         setLoading(true)
         setError('')
         
-        console.log('🔍 Fetching pledge for:', address)
+        console.log('🔍 Fetching pledges for:', address)
         
         // Call backend API
         const response = await apiService.getDonorPledge(address)
@@ -31,58 +31,69 @@ export function PledgeStatusPage() {
         console.log('📦 API Response:', response)
         
         if (response.success && response.data) {
-          // Map backend data to frontend Donor type
-          console.log('✅ Mapping pledge data:', response.data)
-          setPledge({
-            id: response.data.pledgeId,
-            donorId: response.data.donorId,
-            walletAddress: response.data.donorAddress,
-            name: response.data.name, // Backend returns 'name', not 'fullName'
-            age: response.data.age,
-            bloodType: response.data.bloodType as BloodType,
-            organs: response.data.organs as OrganType[], // Backend returns 'organs', not 'organsToDonate'
+          // Handle both single pledge and array of pledges
+          const pledgeData = Array.isArray(response.data) ? response.data : [response.data]
+          
+          console.log('✅ Mapping pledge data:', pledgeData)
+          
+          const mappedPledges = pledgeData.map((pledge: any) => ({
+            id: pledge.pledgeId,
+            donorId: pledge.donorId,
+            walletAddress: pledge.donorAddress,
+            name: pledge.name,
+            age: pledge.age,
+            bloodType: pledge.bloodType as BloodType,
+            organs: pledge.organs as OrganType[],
             medicalHistory: 'Encrypted medical history',
-            status: response.data.status === 'VERIFIED' ? DonorStatus.VERIFIED : 
-                    response.data.status === 'REVOKED' ? DonorStatus.REVOKED :
+            // Backend returns lowercase status: 'verified', 'pending', 'revoked'
+            status: pledge.status === 'verified' ? DonorStatus.VERIFIED : 
+                    pledge.status === 'revoked' ? DonorStatus.REVOKED :
                     DonorStatus.PENDING,
-            isActive: response.data.isActive !== undefined ? response.data.isActive : response.data.status !== 'REVOKED',
-            createdAt: response.data.createdAt,
-            verificationDate: response.data.verifiedAt || response.data.verificationDate,
-            verifiedBy: response.data.verifiedBy
-          })
-          console.log('✅ Pledge state updated:', response.data.name)
+            isActive: pledge.isActive !== undefined ? pledge.isActive : pledge.status !== 'revoked',
+            createdAt: pledge.createdAt,
+            verificationDate: pledge.verifiedAt || pledge.verificationDate,
+            verifiedBy: pledge.verifiedBy,
+            rejectionReason: pledge.rejectionReason || pledge.verificationNotes
+          }))
+          
+          setPledges(mappedPledges)
+          console.log('✅ Pledges state updated:', mappedPledges.length, 'pledge(s)')
         } else {
-          console.log('ℹ️ No pledge found for this address')
-          setPledge(null)
+          console.log('ℹ️ No pledges found for this address')
+          setPledges([])
         }
         
         setLoading(false)
       } catch (error: any) {
-        console.error('❌ Error fetching pledge:', error)
+        console.error('❌ Error fetching pledges:', error)
         console.error('Error details:', {
           message: error.message,
           stack: error.stack
         })
-        setError(error.message || 'Failed to load pledge')
-        setPledge(null)
+        setError(error.message || 'Failed to load pledges')
+        setPledges([])
         setLoading(false)
       }
     }
 
-    fetchPledge()
+    fetchPledges()
   }, [address])
 
-  const handleRevoke = async () => {
-    if (!pledge || !address) return
+  const handleRevoke = async (pledgeId: string) => {
+    if (!address) return
     
     try {
-      console.log('🔄 Revoking pledge:', pledge.id)
+      console.log('🔄 Revoking pledge:', pledgeId)
       
       // Call backend API
-      const response = await apiService.revokeDonorPledge(pledge.id, address)
+      const response = await apiService.revokeDonorPledge(pledgeId, address)
       
       if (response.success) {
-        setPledge(prev => prev ? { ...prev, status: DonorStatus.REVOKED, isActive: false } : null)
+        setPledges(prev => prev.map(p => 
+          p.id === pledgeId 
+            ? { ...p, status: DonorStatus.REVOKED, isActive: false } 
+            : p
+        ))
         alert('✅ Pledge revoked successfully!')
       } else {
         throw new Error(response.message || 'Failed to revoke pledge')
@@ -125,11 +136,36 @@ export function PledgeStatusPage() {
       <div>
         <h1 className="text-3xl font-bold text-gray-900 mb-2">My Pledge Status</h1>
         <p className="text-gray-600">
-          Track the status of your organ donor pledge and manage your commitment.
+          Track the status of your organ donor pledges and manage your commitments.
         </p>
+        {pledges.length > 0 && (
+          <p className="text-sm text-blue-600 mt-2">
+            📊 You have {pledges.length} pledge{pledges.length > 1 ? 's' : ''} on record
+          </p>
+        )}
       </div>
 
-      <MyPledgeStatus pledge={pledge} onRevoke={handleRevoke} />
+      {pledges.length === 0 ? (
+        <Card>
+          <CardContent className="flex items-center justify-center py-12">
+            <div className="text-center">
+              <p className="text-gray-600 mb-2">No pledges found</p>
+              <p className="text-sm text-gray-500">You haven't registered as a donor yet.</p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {pledges.map((pledge, index) => (
+            <MyPledgeStatus 
+              key={pledge.id} 
+              pledge={pledge} 
+              onRevoke={() => handleRevoke(pledge.id)}
+              pledgeNumber={index + 1}
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

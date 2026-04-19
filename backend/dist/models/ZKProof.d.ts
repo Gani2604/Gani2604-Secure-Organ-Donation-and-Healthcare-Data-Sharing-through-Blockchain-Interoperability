@@ -3,6 +3,9 @@ import { ZKProofType } from '../config/constants';
 export interface IZKProof extends Document {
     patientAddress: string;
     proofType: ZKProofType;
+    organType?: string;
+    proofValid?: boolean;
+    eligible?: boolean;
     proofData: {
         proof: any;
         publicSignals: any[];

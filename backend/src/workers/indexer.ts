@@ -59,6 +59,7 @@ export async function startEventIndexer(): Promise<void> {
         const currentBlock = await provider.getBlockNumber();
         let fromBlock = state!.lastProcessedBlock + 1;
         let toBlock = Math.min(fromBlock + BLOCK_BATCH_SIZE - 1, currentBlock);
+        const blockTimestampCache = new Map<number, Date>();
 
         if (toBlock < fromBlock) {
           return; // nothing to do
@@ -88,12 +89,26 @@ export async function startEventIndexer(): Promise<void> {
                     topics: log.topics,
                     data: log.data
                   });
+
+                  // In some environments/contracts, ethers may return an object without a fragment.
+                  // This indicates the ABI couldn't confidently describe the log; skip quietly.
+                  if (!parsed || !(parsed as any).fragment) {
+                    continue;
+                  }
                   const args: Record<string, any> = {};
-                  parsed.fragment.inputs.forEach((inp: any, idx: number) => {
-                    const val = parsed.args[idx];
+                  (parsed as any).fragment.inputs.forEach((inp: any, idx: number) => {
+                    const val = (parsed as any).args?.[idx];
                     args[inp.name || String(idx)] = typeof val === 'bigint' ? Number(val) : val;
                   });
-                  const li = (log as any).index as number;
+                  const li = ((log as any).logIndex ?? (log as any).index) as number;
+
+                  // Resolve canonical event timestamp from block time for reliable date filtering.
+                  let eventTimestamp = blockTimestampCache.get(log.blockNumber);
+                  if (!eventTimestamp) {
+                    const block = await provider.getBlock(log.blockNumber);
+                    eventTimestamp = new Date(Number(block?.timestamp || 0) * 1000);
+                    blockTimestampCache.set(log.blockNumber, eventTimestamp);
+                  }
 
                   await EventLog.updateOne(
                     { txHash: log.transactionHash, logIndex: li },
@@ -104,6 +119,7 @@ export async function startEventIndexer(): Promise<void> {
                         txHash: log.transactionHash,
                         blockNumber: log.blockNumber,
                         logIndex: li,
+                        timestamp: eventTimestamp,
                         args
                       }
                     },

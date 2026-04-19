@@ -17,7 +17,8 @@
     "start:ganache": "ganache-cli --networkId 5777 --port 8545 --accounts 10 --defaultBalanceEther 100 --gasLimit 6721975 --gasPrice 20000000000 --deterministic --verbose",
     "verify:deployment": "truffle exec scripts/verify-deployment.js --network ganache_gui",
     "test:transactions": "truffle exec scripts/test-transactions.js --network ganache_gui",
-    "full:setup": "npm run deploy:ganache-gui && npm run verify:deployment && npm run test:transactions"
+    "full:setup": "npm run deploy:ganache-gui && npm run verify:deployment && npm run test:transactions",
+    "decode-tx": "node decode-transaction.js"
   },
   "keywords": [
     "blockchain",

@@ -12,6 +12,7 @@ export interface IUser extends Document {
   phone?: string;
   hospitalId?: string;
   verified: boolean;
+  isActive: boolean;
   profilePicture?: string;
   nonce?: string; // For wallet signature verification
   lastLogin?: Date;
@@ -39,8 +40,7 @@ const UserSchema = new Schema<IUser>({
     required: true,
     unique: true,
     lowercase: true,
-    match: /^0x[a-fA-F0-9]{40}$/,
-    index: true
+    match: /^0x[a-fA-F0-9]{40}$/
   },
   
   role: {
@@ -56,7 +56,7 @@ const UserSchema = new Schema<IUser>({
     trim: true,
     minlength: 2,
     maxlength: 50,
-    match: /^[a-zA-Z\s]+$/
+    match: /^[a-zA-Z0-9\s.'-]+$/
   },
   
   email: {
@@ -65,8 +65,7 @@ const UserSchema = new Schema<IUser>({
     unique: true,
     lowercase: true,
     trim: true,
-    match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-    index: true
+    match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   },
   
   phone: {
@@ -88,6 +87,12 @@ const UserSchema = new Schema<IUser>({
   verified: {
     type: Boolean,
     default: false,
+    index: true
+  },
+
+  isActive: {
+    type: Boolean,
+    default: true,
     index: true
   },
   
@@ -122,7 +127,6 @@ const UserSchema = new Schema<IUser>({
 // Indexes for performance
 UserSchema.index({ walletAddress: 1, verified: 1 });
 UserSchema.index({ role: 1, verified: 1 });
-UserSchema.index({ email: 1 });
 UserSchema.index({ hospitalId: 1 }, { sparse: true });
 
 // Virtual for display name
@@ -183,6 +187,7 @@ UserSchema.methods.toPublicProfile = function(this: IUser) {
     phone: this.phone,
     hospitalId: this.hospitalId,
     verified: this.verified,
+    isActive: this.isActive,
     profilePicture: this.profilePicture,
     lastLogin: this.lastLogin,
     createdAt: this.createdAt,

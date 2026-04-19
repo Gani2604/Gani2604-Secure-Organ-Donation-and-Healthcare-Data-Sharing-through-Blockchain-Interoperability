@@ -3,9 +3,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useWallet } from '@/hooks/useWallet'
 import { useDeployedContractSync } from '@/hooks/useDeployedContractSync'
+import { apiService } from '@/services/api'
 
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Activity, Heart, Database } from 'lucide-react'
+import { SuccessDialog } from '@/components/ui/success-dialog'
 
 // Import Patient Components
 import { DonorPledgeForm } from '@/components/patient/DonorPledgeForm'
@@ -48,6 +50,13 @@ export function PatientDashboard() {
   const [activeTab, setActiveTab] = useState<TabType>('overview')
   const [isLoading, setIsLoading] = useState(false)
   const [patientRecord, setPatientRecord] = useState<any>(null)
+
+  const [successDialogOpen, setSuccessDialogOpen] = useState(false)
+  const [successDialogTitle, setSuccessDialogTitle] = useState('Success')
+  const [successDialogMessage, setSuccessDialogMessage] = useState<string | undefined>(undefined)
+  const [successDialogDetails, setSuccessDialogDetails] = useState<
+    Array<{ label: string; value: string; mono?: boolean }>
+  >([])
 
   // Real data from API (no mock data)
   const [donorPledge, setDonorPledge] = useState<Donor | null>(null)
@@ -114,18 +123,64 @@ export function PatientDashboard() {
   const handleDonorRegistration = async (data: DonorRegistrationForm) => {
     try {
       setIsLoading(true)
-      console.log('🔄 Registering organ donor on blockchain:', data)
+      console.log('🔄 Registering organ donor with full details:', data)
+      console.log('👤 Patient Address:', address)
       
-      const result = await registerOrganDonor(
-        data.organs[0], // Use first selected organ type
-        'Medical history on file' // Placeholder for medical conditions
-      )
+      // Create FormData for file upload to backend API
+      const apiFormData = new FormData()
+      apiFormData.append('fullName', data.name)
+      apiFormData.append('age', data.age.toString())
+      apiFormData.append('bloodType', data.bloodType)
       
-      if (result) {
-        console.log('✅ Organ donor registered:', result)
+      // Handle organs array
+      data.organs.forEach((organ: string) => {
+        apiFormData.append('organsToDonate', organ)
+      })
+      
+      apiFormData.append('medicalHistory', 'No significant medical history')
+      
+      // Handle emergency contact as JSON string
+      if (data.emergencyContact) {
+        apiFormData.append('emergencyContact', JSON.stringify(data.emergencyContact))
       }
-    } catch (error) {
+      
+      apiFormData.append('donorAddress', address || '')
+      
+      // Add file if exists
+      if (data.medicalHistory) {
+        apiFormData.append('file', data.medicalHistory)
+      }
+      
+      // Call backend API which creates blockchain transaction with ALL parameters
+      const response = await apiService.createDonorPledge(apiFormData)
+      
+      if (response.success) {
+        console.log('✅ Donor pledge registered successfully!')
+        console.log('📋 Pledge ID:', response.data.pledgeId)
+        console.log('🔗 Transaction Hash:', response.data.txHash)
+        console.log('⛽ Gas Used:', response.data.gasUsed)
+        console.log('📊 Donor Details Sent to Blockchain:')
+        console.log('   - Name:', data.name)
+        console.log('   - Age:', data.age)
+        console.log('   - Blood Type:', data.bloodType)
+        console.log('   - Organs:', data.organs.join(', '))
+        
+        setSuccessDialogTitle('Donor Pledge Created')
+        setSuccessDialogMessage('Your donor pledge was submitted successfully.')
+        setSuccessDialogDetails([
+          { label: 'Name', value: String(data.name) },
+          { label: 'Age', value: String(data.age) },
+          { label: 'Blood Type', value: String(data.bloodType) },
+          { label: 'Organs', value: data.organs.join(', ') },
+          { label: 'Pledge ID', value: String(response.data.pledgeId), mono: true },
+          { label: 'TX Hash', value: String(response.data.txHash), mono: true },
+          { label: 'Status', value: 'Submitted' },
+        ])
+        setSuccessDialogOpen(true)
+      }
+    } catch (error: any) {
       console.error('❌ Failed to register organ donor:', error)
+      alert(`❌ Failed to register donor: ${error.message}`)
     } finally {
       setIsLoading(false)
     }
@@ -380,6 +435,14 @@ export function PatientDashboard() {
 
   return (
     <div className="p-6 bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+      <SuccessDialog
+        open={successDialogOpen}
+        onOpenChange={setSuccessDialogOpen}
+        title={successDialogTitle}
+        message={successDialogMessage}
+        details={successDialogDetails}
+        ganacheText="For more details view in Ganache."
+      />
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex justify-between items-center mb-8">

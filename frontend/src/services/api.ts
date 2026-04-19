@@ -53,7 +53,7 @@ class ApiService {
   constructor() {
     this.baseUrl = API_BASE_URL
     // Get auth token from localStorage and normalize it
-    const storedToken = localStorage.getItem('authToken');
+    const storedToken = localStorage.getItem('authToken') || localStorage.getItem('token');
     if (storedToken) {
       this.authToken = String(storedToken).replace(/^["']|["']$/g, '').trim();
     } else {
@@ -69,6 +69,8 @@ class ApiService {
     const normalizedToken = String(token).replace(/^["']|["']$/g, '').trim();
     this.authToken = normalizedToken;
     localStorage.setItem('authToken', normalizedToken);
+    // Keep legacy/other components in sync
+    localStorage.setItem('token', normalizedToken);
     console.debug('[API] Token set:', normalizedToken.slice(0, 8) + '...');
   }
 
@@ -92,8 +94,12 @@ class ApiService {
       headers.Authorization = `Bearer ${this.authToken}`
     }
 
-    // Add patient/user address if available
-    const userAddress = localStorage.getItem('walletAddress');
+    // Add patient/user address if available (support legacy + current keys)
+    const userAddress =
+      localStorage.getItem('walletAddress') ||
+      localStorage.getItem('medlink_wallet_address') ||
+      localStorage.getItem('medlink_walletAddress');
+
     if (userAddress) {
       headers['x-patient-address'] = userAddress;
     }
@@ -530,6 +536,13 @@ class ApiService {
   }
 
   /**
+   * Attach a blockchain txHash to an already uploaded EHR record
+   */
+  async attachEhrTxHash(recordId: string, txHash: string) {
+    return this.put<any>(`/ehr/record/${encodeURIComponent(recordId)}/tx`, { txHash })
+  }
+
+  /**
    * Get specific medical record
    */
   async getMedicalRecord(recordId: string, includeFile: boolean = false) {
@@ -794,6 +807,7 @@ class ApiService {
   }) {
     return this.post<{
       success: boolean
+      proofId?: string
       proof: {
         proof: {
           pi_a: string[]
@@ -812,6 +826,27 @@ class ApiService {
         requestId: string
       }
     }>('/zkp/generate-eligibility-proof', data)
+  }
+
+  /**
+   * Fetch the authenticated patient's ZKP proofs with verification status
+   */
+  async getMyZkpProofs() {
+    return this.get<{
+      proofs: Array<{
+        id: string
+        organType: string
+        proofType: string
+        createdAt: string
+        expiresAt: string
+        verified: boolean
+        verifiedAt?: string
+        verifiedBy?: string
+        proofValid?: boolean
+        eligible?: boolean
+      }>
+      count: number
+    }>('/zkp/my-proofs')
   }
 
   /**

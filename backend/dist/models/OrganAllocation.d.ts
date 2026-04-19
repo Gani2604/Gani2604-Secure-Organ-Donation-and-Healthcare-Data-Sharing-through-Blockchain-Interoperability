@@ -1,8 +1,11 @@
 import mongoose, { Document } from 'mongoose';
 export interface IOrganAllocation extends Document {
     allocationId: string;
+    requestId?: string;
+    donorPledgeId?: string;
     patientAddress: string;
     patientName?: string;
+    patientAge?: number;
     donorAddress: string;
     donorName?: string;
     organType: string;
@@ -11,8 +14,19 @@ export interface IOrganAllocation extends Document {
     hospitalName?: string;
     urgencyLevel: 'critical' | 'urgent' | 'high' | 'medium' | 'low';
     compatibilityScore: number;
-    status: 'pending' | 'approved' | 'in-transit' | 'completed' | 'cancelled' | 'rejected';
+    bloodTypeMatch?: 'perfect' | 'compatible' | 'incompatible';
+    suggestedBy?: string;
+    suggestedByName?: string;
+    suggestionDate?: Date;
+    doctorRemarks?: string;
+    adminRemarks?: string;
+    rejectionReason?: string;
+    status: 'pending' | 'approved' | 'rejected' | 'in-transit' | 'completed' | 'cancelled';
     allocatedAt: Date;
+    approvedAt?: Date;
+    approvedBy?: string;
+    rejectedAt?: Date;
+    rejectedBy?: string;
     scheduledSurgeryDate?: Date;
     completedAt?: Date;
     cancelledAt?: Date;

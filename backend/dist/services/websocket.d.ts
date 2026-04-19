@@ -10,6 +10,9 @@ declare class WebSocketService {
     notifyZKPVerification(patientAddress: string, proofId: string, verified: boolean): void;
     notifyOrganAllocation(patientAddress: string, donorAddress: string, organType: string, allocationId: string): void;
     notifyDonorPledgeUpdate(donorAddress: string, status: string, message: string): void;
+    notifyNewDonorPledge(pledgeData: any): void;
+    notifyNewOrganRequest(requestData: any): void;
+    notifyDonorStatusChange(donorAddress: string, status: string, message: string): void;
     broadcastAnnouncement(message: string, type: 'info' | 'warning' | 'success' | 'error'): void;
     private emitToUser;
     private emitToRole;

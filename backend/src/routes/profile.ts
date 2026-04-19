@@ -7,7 +7,7 @@ const router = express.Router()
 
 // Simple validation middleware (inline since we can't import from middleware/validation)
 const validate = (validations: any[]) => {
-  return async (req: express.Request, res: express.Response, next: express.NextFunction): Promise<void> => {
+  return async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     for (const validation of validations) {
       const result = await validation.run(req)
       if (!result.isEmpty()) {

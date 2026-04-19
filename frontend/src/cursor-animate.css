@@ -1,0 +1,22 @@
+body {
+  cursor: url('/cursor-animated.svg'), auto;
+}
+
+@keyframes cursorGlow {
+  0% { filter: drop-shadow(0 0 0px #00eaff); }
+  50% { filter: drop-shadow(0 0 8px #00eaff); }
+  100% { filter: drop-shadow(0 0 0px #00eaff); }
+}
+
+.animated-cursor {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  width: 32px;
+  height: 32px;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  animation: cursorGlow 1.2s infinite;
+  transition: background 0.2s;
+}

@@ -37,9 +37,14 @@ class BlockchainService {
             if (!donorRegistryAddress) {
                 throw new Error('DonorRegistry address not configured');
             }
+            const code = await provider.getCode(donorRegistryAddress);
+            if (!code || code === '0x') {
+                throw new Error(`DONOR_REGISTRY_ADDRESS has no contract code on the current chain: ${donorRegistryAddress}. ` +
+                    `Re-deploy contracts (e.g. \"npx truffle migrate --reset --network ganache_gui\") and update backend/frontend .env addresses.`);
+            }
             const fs = require('fs');
             const path = require('path');
-            const abiPath = path.join(__dirname, '../contracts/DonorRegistry.json');
+            const abiPath = path.join(__dirname, '../../../build/contracts/DonorRegistry.json');
             const artifact = JSON.parse(fs.readFileSync(abiPath, 'utf8'));
             const donorRegistry = new ethers_1.ethers.Contract(donorRegistryAddress, artifact.abi, patientWallet);
             logger_1.logContext.blockchain('Registering donor on blockchain', undefined, undefined);
@@ -50,12 +55,26 @@ class BlockchainService {
             const organTypeMap = {
                 'HEART': 0, 'LIVER': 1, 'KIDNEY': 2, 'LUNGS': 3, 'LUNG': 3, 'PANCREAS': 4
             };
-            const bloodTypeEnum = bloodTypeMap[String(donorData.bloodType)] ?? 4;
-            const organEnums = donorData.organs.map(organ => organTypeMap[String(organ)] ?? 0);
+            const bloodTypeEnum = typeof donorData.bloodType === 'number'
+                ? Number(donorData.bloodType)
+                : (bloodTypeMap[String(donorData.bloodType).trim().toUpperCase()] ?? 4);
+            const organEnums = donorData.organs.map((organ) => {
+                if (typeof organ === 'number')
+                    return Number(organ);
+                if (typeof organ === 'bigint')
+                    return Number(organ);
+                const key = String(organ).trim().toUpperCase();
+                if (/^\d+$/.test(key))
+                    return Number(key);
+                return organTypeMap[key] ?? 0;
+            });
             const gasEstimate = await donorRegistry.registerDonor.estimateGas(donorData.name, donorData.age, bloodTypeEnum, organEnums, donorData.medicalHistoryHash);
             const gasLimit = Math.floor(Number(gasEstimate) * 1.2);
             const tx = await donorRegistry.registerDonor(donorData.name, donorData.age, bloodTypeEnum, organEnums, donorData.medicalHistoryHash, { gasLimit });
             const receipt = await tx.wait();
+            if (!receipt.logs || receipt.logs.length === 0) {
+                logger_1.logger.warn(`⚠️ No events were emitted for tx ${tx.hash}. If Ganache was restarted or the address points to the wrong contract, update DONOR_REGISTRY_ADDRESS.`);
+            }
             logger_1.logContext.blockchain('Donor registered successfully', tx.hash, receipt.gasUsed?.toString());
             return {
                 txHash: tx.hash,
@@ -162,9 +181,17 @@ class BlockchainService {
                 throw new Error('No private key available to sign EHR upload');
             const wallet = new ethers_1.ethers.Wallet(pk, blockchain_1.blockchainConfig.getProvider());
             const ehrWithSigner = ehrRegistry.connect(wallet);
-            const gasEstimate = await BlockchainService.retry(() => ehrWithSigner.uploadEHR.estimateGas(patientAddress, dataHash, recordType));
+            const requestedPatient = String(patientAddress || '').toLowerCase();
+            let effectivePatient = requestedPatient;
+            const isDev = (process.env.NODE_ENV || 'development') === 'development';
+            if (isDev && requestedPatient && requestedPatient !== wallet.address.toLowerCase()) {
+                logger_1.logger.warn(`[DEV] EHR anchoring patient mismatch: requested=${requestedPatient} signer=${wallet.address}. ` +
+                    `Anchoring under signer address for demo stability.`);
+                effectivePatient = wallet.address.toLowerCase();
+            }
+            const gasEstimate = await BlockchainService.retry(() => ehrWithSigner.uploadEHR.estimateGas(effectivePatient, dataHash, recordType));
             const gasLimit = Math.floor(Number(gasEstimate) * 1.2);
-            const tx = await BlockchainService.retry(() => ehrWithSigner.uploadEHR(patientAddress, dataHash, recordType, { gasLimit }));
+            const tx = await BlockchainService.retry(() => ehrWithSigner.uploadEHR(effectivePatient, dataHash, recordType, { gasLimit }));
             const receipt = await tx.wait();
             logger_1.logContext.blockchain('EHR hash anchored successfully', tx.hash, receipt.gasUsed?.toString());
             return {

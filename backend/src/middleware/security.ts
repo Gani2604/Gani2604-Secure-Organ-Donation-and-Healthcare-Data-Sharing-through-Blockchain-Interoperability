@@ -56,7 +56,13 @@ export const rateLimiter = rateLimit({
   legacyHeaders: false,
   skip: (req: Request) => {
     // Skip rate limiting for health checks
-    return req.path === '/health' || req.path === '/api/health';
+    if (req.path === '/health' || req.path === '/api/health') return true;
+
+    // Skip rate limiting for cheap notification polling endpoint
+    // (prevents the bell badge polling from blocking the rest of the UI).
+    if (/^\/api\/notifications\/0x[a-fA-F0-9]{40}\/unread-count$/.test(req.path)) return true;
+
+    return false;
   }
 });
 
@@ -109,6 +115,8 @@ export const corsOptions: cors.CorsOptions = {
     'Content-Type',
     'Accept',
     'Authorization',
+    'x-patient-address',
+    'X-Patient-Address',
     'X-API-Key',
     'API-Version',
     'api-version',

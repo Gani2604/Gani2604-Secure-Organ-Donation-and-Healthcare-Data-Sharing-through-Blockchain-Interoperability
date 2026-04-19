@@ -1,10 +1,30 @@
 import express, { Response } from 'express';
 import { ZKPService } from '../services/zkpService';
+import { emailService } from '../services/email';
+import { User } from '../models/User';
 import { logger } from '../utils/logger';
 import { ZKProof } from '../models/ZKProof';
-import { authenticateToken as authenticate, AuthRequest } from '../middleware/auth';
+import { authenticateToken as authenticate, AuthRequest, requireRole } from '../middleware/auth';
+import { ZKProofType, UserRole } from '../config/constants';
 
 const router = express.Router();
+
+const resolveNotificationEmail = (email?: string): string => {
+  const raw = String(email || '').trim().toLowerCase();
+  const devOverride = String(process.env.DEV_NOTIFICATION_EMAIL || '').trim().toLowerCase();
+
+  const looksDeliverable = (addr: string) => {
+    if (!addr) return false;
+    // avoid bouncing on reserved/placeholder domains
+    if (/@dev\.local$/i.test(addr)) return false;
+    if (/@.*\.test$/i.test(addr)) return false;
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr);
+  };
+
+  if (looksDeliverable(raw)) return raw;
+  if (looksDeliverable(devOverride)) return devOverride;
+  return '';
+};
 
 /**
  * POST /api/zkp/generate-eligibility-proof
@@ -19,12 +39,17 @@ const router = express.Router();
  * - organType: string (HEART, LIVER, KIDNEY, LUNGS, PANCREAS, INTESTINE)
  * - requiredBloodType: string
  */
-router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
+router.post('/generate-eligibility-proof', async (req, res) => {
   try {
     const { age, bloodType, weight, height, medicalConditions, organType, requiredBloodType } = req.body;
 
+    // Coerce numeric fields (frontend may send as strings)
+    const ageNum = Number(age);
+    const weightNum = Number(weight);
+    const heightNum = Number(height);
+
     // Validate input
-    if (!age || !bloodType || !weight || !height || !organType || !requiredBloodType) {
+    if (!ageNum || !bloodType || !weightNum || !heightNum || !organType || !requiredBloodType) {
       res.status(400).json({
         error: 'Missing required fields',
         required: ['age', 'bloodType', 'weight', 'height', 'organType', 'requiredBloodType']
@@ -33,7 +58,7 @@ router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
     }
 
     // Validate age
-    if (age < 0 || age > 120) {
+    if (Number.isNaN(ageNum) || ageNum < 0 || ageNum > 120) {
       res.status(400).json({ error: 'Invalid age' });
       return;
     }
@@ -49,13 +74,13 @@ router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
     }
 
     // Validate weight
-    if (weight < 20 || weight > 200) {
+    if (Number.isNaN(weightNum) || weightNum < 20 || weightNum > 200) {
       res.status(400).json({ error: 'Weight must be between 20 and 200 kg' });
       return;
     }
 
     // Validate height
-    if (height < 100 || height > 250) {
+    if (Number.isNaN(heightNum) || heightNum < 100 || heightNum > 250) {
       res.status(400).json({ error: 'Height must be between 100 and 250 cm' });
       return;
     }
@@ -74,10 +99,10 @@ router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
 
     // Generate proof
     const result = await ZKPService.generateEligibilityProof({
-      age,
+      age: ageNum,
       bloodType,
-      weight,
-      height,
+      weight: weightNum,
+      height: heightNum,
       medicalConditions: medicalConditions || [],
       organType,
       requiredBloodType
@@ -86,16 +111,26 @@ router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
     logger.info(`✅ ZK proof generated - Eligible: ${result.eligible}`);
 
     // Save proof to MongoDB for doctor verification
+    let savedProofId: string | undefined;
     try {
-      const patientAddress = req.headers['x-patient-address'] as string;
-      
+      const patientAddress = (req.headers['x-patient-address'] as string) || (req.body.patientAddress as string) || (req.body.walletAddress as string);
+      let patientEmail = '';
+      let patientName = '';
       if (patientAddress) {
+        // Fetch patient info
+        const patient = await User.findOne({ walletAddress: patientAddress.toLowerCase() });
+        if (patient) {
+          patientEmail = patient.email;
+          patientName = patient.name;
+        }
         const zkProof = await ZKProof.create({
           patientAddress: patientAddress.toLowerCase(),
-          proofType: 'ORGAN_ELIGIBILITY',
+          proofType: ZKProofType.ELIGIBILITY,
+          organType: String(organType).toUpperCase(),
+          eligible: Boolean(result.eligible),
           proofData: {
-            proof: result.proof,
-            publicSignals: result.publicInputs,
+            proof: result.proof.proof,
+            publicSignals: result.proof.publicSignals,
           },
           verified: false,
           metadata: {
@@ -104,8 +139,21 @@ router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
           },
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // Expires in 7 days
         });
-
         logger.info(`💾 ZK proof saved to database with ID: ${zkProof._id}`);
+        savedProofId = String(zkProof._id);
+        // Send email notification for ZKP request
+        const notifyEmail = resolveNotificationEmail(patientEmail);
+        if (notifyEmail) {
+          await emailService.sendZKPRequestSubmittedEmail(
+            notifyEmail,
+            patientName || patientAddress,
+            String(organType).toUpperCase()
+          );
+        } else {
+          logger.warn(`⚠️ ZKP request email skipped: no deliverable email for ${patientAddress} (set DEV_NOTIFICATION_EMAIL or update user email)`);
+        }
+      } else {
+        logger.warn('⚠️ ZKP proof saved/email skipped: missing x-patient-address header (or patientAddress in body)');
       }
     } catch (dbError) {
       logger.warn('⚠️ Failed to save proof to database:', dbError);
@@ -114,7 +162,8 @@ router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
 
     res.json({
       success: true,
-      ...result
+      ...result,
+      proofId: savedProofId
     });
   } catch (error: any) {
     logger.error('❌ Error generating ZK proof:', error);
@@ -133,9 +182,9 @@ router.post('/generate-eligibility-proof', async (req, res): Promise<void> => {
  * - proof: ZKProof object
  * - publicInputs: object
  */
-router.post('/verify-eligibility-proof', async (req, res): Promise<void> => {
+router.post('/verify-eligibility-proof', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res) => {
   try {
-    const { proof, publicInputs } = req.body;
+    const { proofId, proof, publicInputs } = req.body;
 
     if (!proof || !publicInputs) {
       res.status(400).json({
@@ -149,6 +198,46 @@ router.post('/verify-eligibility-proof', async (req, res): Promise<void> => {
     const isValid = await ZKPService.verifyEligibilityProof(proof, publicInputs);
 
     logger.info(`✅ ZK proof verification result: ${isValid}`);
+
+    // Update DB record + send notification based on stored proof (preferred)
+    if (proofId) {
+      const existing = await ZKProof.findById(proofId);
+      if (existing) {
+        const signals = Array.isArray(publicInputs)
+          ? publicInputs
+          : (Array.isArray((existing as any)?.proofData?.publicSignals) ? (existing as any).proofData.publicSignals : []);
+
+        const eligibleSignal = String((signals as any[])?.[2] ?? '0');
+        const eligible = eligibleSignal === '1';
+
+        existing.proofValid = Boolean(isValid);
+        existing.eligible = Boolean(isValid) ? eligible : false;
+
+        // Mark as reviewed so it leaves the pending queue (even if not eligible)
+        existing.verified = true;
+        existing.verifiedBy = req.user?.walletAddress;
+        existing.verifiedAt = new Date();
+        await existing.save();
+
+        const patient = await User.findOne({ walletAddress: existing.patientAddress.toLowerCase() });
+        const notifyEmail = resolveNotificationEmail(patient?.email);
+        if (notifyEmail) {
+          await emailService.sendZKPVerificationEmail(
+            notifyEmail,
+            patient?.name || existing.patientAddress,
+            Boolean(isValid),
+            Boolean(isValid) ? eligible : false,
+            existing.organType || 'Unknown'
+          );
+        } else {
+          logger.warn(`⚠️ ZKP verification email skipped: no deliverable email for ${existing.patientAddress} (set DEV_NOTIFICATION_EMAIL or update user email)`);
+        }
+      } else {
+        logger.warn(`⚠️ verify-eligibility-proof: proofId not found: ${proofId}`);
+      }
+    } else {
+      logger.warn('⚠️ verify-eligibility-proof: missing proofId; skipping DB update and email notification');
+    }
 
     res.json({
       success: true,
@@ -164,12 +253,60 @@ router.post('/verify-eligibility-proof', async (req, res): Promise<void> => {
 });
 
 /**
+ * GET /api/zkp/my-proofs
+ * Return the authenticated patient's proofs (for patient dashboard history refresh)
+ */
+router.get('/my-proofs', authenticate, requireRole([UserRole.PATIENT]), async (req: AuthRequest, res: Response) => {
+  try {
+    const walletAddress = String(req.user?.walletAddress || '').toLowerCase();
+    if (!walletAddress) {
+      res.status(401).json({ success: false, message: 'Wallet address not found' });
+      return;
+    }
+
+    const proofs = await (ZKProof as any)
+      .find({ patientAddress: walletAddress })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    const formatted = (proofs || []).map((p: any) => ({
+      id: String(p._id),
+      organType: p.organType || 'UNKNOWN',
+      proofType: p.proofType,
+      createdAt: p.createdAt,
+      expiresAt: p.expiresAt,
+      verified: Boolean(p.verifiedBy || p.verifiedAt || p.verified),
+      verifiedAt: p.verifiedAt,
+      verifiedBy: p.verifiedBy,
+      proofValid: typeof p.proofValid === 'boolean' ? p.proofValid : undefined,
+      eligible: typeof p.eligible === 'boolean' ? p.eligible : undefined
+    }));
+
+    res.json({
+      success: true,
+      data: {
+        proofs: formatted,
+        count: formatted.length
+      }
+    });
+  } catch (error: any) {
+    logger.error('❌ Error fetching patient ZK proofs:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch proofs',
+      error: error.message
+    });
+  }
+});
+
+/**
  * POST /api/zkp/check-eligibility
  * Get detailed eligibility report (for debugging/admin)
  * 
  * Body: Same as generate-eligibility-proof
  */
-router.post('/check-eligibility', async (req, res): Promise<void> => {
+router.post('/check-eligibility', async (req, res) => {
   try {
     const { age, bloodType, weight, height, medicalConditions, organType, requiredBloodType } = req.body;
 

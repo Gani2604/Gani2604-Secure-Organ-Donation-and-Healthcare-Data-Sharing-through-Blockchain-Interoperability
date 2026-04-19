@@ -184,31 +184,6 @@ export function PatientStats({ stats, ehrAccessTimeline }: PatientStatsProps) {
               </div>
             </div>
           </div>
-
-          <div className="border-t pt-4">
-            <h3 className="font-medium mb-3">Quick Actions</h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              <div className="text-center p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
-                <div className="text-2xl mb-1">🫀</div>
-                <div className="text-xs">Pledge Organs</div>
-              </div>
-              
-              <div className="text-center p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
-                <div className="text-2xl mb-1">🩺</div>
-                <div className="text-xs">Request Organ</div>
-              </div>
-              
-              <div className="text-center p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
-                <div className="text-2xl mb-1">📋</div>
-                <div className="text-xs">Upload EHR</div>
-              </div>
-              
-              <div className="text-center p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
-                <div className="text-2xl mb-1">🔐</div>
-                <div className="text-xs">Generate Proof</div>
-              </div>
-            </div>
-          </div>
         </CardContent>
       </Card>
     </div>

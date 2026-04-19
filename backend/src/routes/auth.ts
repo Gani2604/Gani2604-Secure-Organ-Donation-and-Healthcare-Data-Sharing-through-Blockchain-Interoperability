@@ -114,7 +114,7 @@ router.post('/register',
       .trim()
   ]),
   verifyWalletSignature,
-  async (req: express.Request, res: express.Response): Promise<void> => {
+  async (req: express.Request, res: express.Response) => {
     try {
       const { walletAddress, name, email, phone, role, hospitalId } = req.body;
       
@@ -192,7 +192,7 @@ router.post('/login',
       .withMessage('Message is required')
   ]),
   verifyWalletSignature,
-  async (req: express.Request, res: express.Response): Promise<void> => {
+  async (req: express.Request, res: express.Response) => {
     try {
       const { walletAddress } = req.body;
       
@@ -203,11 +203,23 @@ router.post('/login',
         // DEVELOPMENT MODE: Auto-create user
         if (process.env.NODE_ENV === 'development') {
           console.info(`⚠️ DEV MODE: Auto-creating user for ${walletAddress}`);
+
+          const bodyEmail = (req.body as any)?.email;
+          const devNotificationEmail = process.env.DEV_NOTIFICATION_EMAIL;
+          const resolvedEmail =
+            (typeof bodyEmail === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bodyEmail) && bodyEmail) ||
+            (typeof devNotificationEmail === 'string' && devNotificationEmail.trim() ? devNotificationEmail.trim() : '') ||
+            `${walletAddress.toLowerCase()}@dev.local`;
+
+          if (resolvedEmail.endsWith('@dev.local')) {
+            console.warn('⚠️ DEV MODE: User auto-created with a non-deliverable @dev.local email. Set DEV_NOTIFICATION_EMAIL to receive emails.');
+          }
+
           user = new User({
             walletAddress: walletAddress.toLowerCase(),
             role: UserRole.ADMIN, // Default to admin in dev mode
             name: 'Dev User',
-            email: `${walletAddress.toLowerCase()}@dev.local`,
+            email: resolvedEmail,
             verified: true // Auto-verify in dev mode
           });
           await user.save();
@@ -269,7 +281,7 @@ router.post('/login',
  */
 router.get('/profile',
   authenticate,
-  async (req: AuthRequest, res: express.Response): Promise<void> => {
+  async (req: AuthRequest, res: express.Response) => {
     try {
       if (!req.user) {
         res.status(401).json({
@@ -300,6 +312,12 @@ router.get('/profile',
 router.put('/profile',
   authenticate,
   validate([
+    body('email')
+      .optional()
+      .isString()
+      .trim()
+      .isEmail()
+      .withMessage('Invalid email format'),
     body('name')
       .optional()
       .isString()
@@ -317,7 +335,7 @@ router.put('/profile',
       .isString()
       .trim()
   ]),
-  async (req: AuthRequest, res: express.Response): Promise<void> => {
+  async (req: AuthRequest, res: express.Response) => {
     try {
       if (!req.user) {
         res.status(401).json({
@@ -327,7 +345,20 @@ router.put('/profile',
         return;
       }
       
-      const { name, phone, hospitalId } = req.body;
+      const { email, name, phone, hospitalId } = req.body;
+
+      if (email) {
+        const normalizedEmail = String(email).toLowerCase();
+        const existing = await User.findOne({ email: normalizedEmail, _id: { $ne: req.user._id } });
+        if (existing) {
+          res.status(400).json({
+            success: false,
+            message: 'Email is already in use'
+          });
+          return;
+        }
+        req.user.email = normalizedEmail;
+      }
       
       // Update allowed fields
       if (name) req.user.name = name.trim();
@@ -361,7 +392,7 @@ router.put('/profile',
  */
 router.post('/refresh',
   authenticate,
-  async (req: AuthRequest, res: express.Response): Promise<void> => {
+  async (req: AuthRequest, res: express.Response) => {
     try {
       if (!req.user) {
         res.status(401).json({

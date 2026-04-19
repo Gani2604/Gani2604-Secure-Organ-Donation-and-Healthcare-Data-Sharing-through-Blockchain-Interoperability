@@ -1,15 +1,14 @@
-import React, { useState } from 'react';
-import { Search, Eye, AlertCircle, CheckCircle, XCircle, Send } from 'lucide-react';
-import { useWallet } from '@/hooks/useWallet';
-import { apiService } from '@/services/api';
+import React, { useEffect, useState } from 'react';
+import { Search, Eye, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
 
 interface PatientSearchResult {
   patientAddress: string;
   name: string;
-  bloodType: string;
+  bloodType?: string;
   consentStatus: 'granted' | 'not_granted' | 'revoked';
   lastUpdated: string;
   recordCount?: number;
+  source?: 'organ_request' | 'demo' | 'search';
 }
 
 interface DoctorPatientSearchProps {
@@ -17,16 +16,93 @@ interface DoctorPatientSearchProps {
 }
 
 const DoctorPatientSearch: React.FC<DoctorPatientSearchProps> = ({ onViewEHR }) => {
-  const { address } = useWallet();
-  
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<PatientSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState('');
 
+  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+
+  const localFallbackPatients: PatientSearchResult[] = [
+    {
+      patientAddress: '0x2b8f3c3d2d0f4e6b8b0a4c9f2c1f0b4c7a9d1e2f',
+      name: 'Aarav Sharma',
+      bloodType: 'O+',
+      consentStatus: 'not_granted',
+      lastUpdated: new Date().toISOString(),
+      source: 'demo'
+    },
+    {
+      patientAddress: '0x7c1a8f9b0d2e3f4a5b6c7d8e9f0a1b2c3d4e5f60',
+      name: 'Ananya Iyer',
+      bloodType: 'A+',
+      consentStatus: 'not_granted',
+      lastUpdated: new Date().toISOString(),
+      source: 'demo'
+    },
+    {
+      patientAddress: '0x4a6b8c0d2e3f1a9b7c5d6e8f0a1b2c3d4e5f6071',
+      name: 'Vivaan Patel',
+      bloodType: 'B+',
+      consentStatus: 'not_granted',
+      lastUpdated: new Date().toISOString(),
+      source: 'demo'
+    }
+  ]
+
+  const getAuthToken = () => localStorage.getItem('medlink_auth_token') || localStorage.getItem('token')
+
+  const loadSuggestedPatients = async () => {
+    try {
+      setIsSearching(true)
+      setError('')
+
+      const token = getAuthToken()
+      const response = await fetch(`${baseUrl}/api/doctor/patients/suggested`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to load patients')
+      }
+
+      const result = await response.json()
+      if (result.success) {
+        const patientsRaw: PatientSearchResult[] = (result.data?.patients || []).map((p: any) => ({
+          patientAddress: p.walletAddress,
+          name: p.name,
+          bloodType: p.bloodType,
+          consentStatus: (p.consentStatus || 'not_granted') as PatientSearchResult['consentStatus'],
+          lastUpdated: p.lastUpdated || new Date().toISOString(),
+          recordCount: p.ehrRecordCount || 0,
+          source: p.source || 'organ_request'
+        }))
+        const patients: PatientSearchResult[] = Array.from(
+          new Map<string, PatientSearchResult>(patientsRaw.map((p) => [p.patientAddress, p])).values()
+        )
+        setSearchResults(patients)
+      }
+    } catch (err: any) {
+      console.error('Suggested patients error:', err)
+      setSearchResults(localFallbackPatients)
+      setError('Showing demo patients (backend data unavailable).')
+    } finally {
+      setIsSearching(false)
+    }
+  }
+
+  useEffect(() => {
+    // When doctor opens Search Patients, show real data immediately.
+    loadSuggestedPatients()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const handleSearch = async () => {
     if (!searchQuery.trim()) {
-      setError('Please enter a search term');
+      await loadSuggestedPatients();
       return;
     }
 
@@ -35,12 +111,12 @@ const DoctorPatientSearch: React.FC<DoctorPatientSearchProps> = ({ onViewEHR }) 
       setError('');
 
       // Fetch real-time data from backend
-      const token = localStorage.getItem('token');
+      const token = getAuthToken();
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/doctor/patients/search?query=${encodeURIComponent(searchQuery)}`,
+        `${baseUrl}/api/doctor/patients/search?query=${encodeURIComponent(searchQuery)}`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
             'Content-Type': 'application/json'
           }
         }
@@ -53,15 +129,19 @@ const DoctorPatientSearch: React.FC<DoctorPatientSearchProps> = ({ onViewEHR }) 
       const result = await response.json();
       
       if (result.success) {
-        const formattedResults: PatientSearchResult[] = result.data.patients.map((patient: any) => ({
+        const formattedRaw: PatientSearchResult[] = (result.data?.patients || []).map((patient: any) => ({
           patientAddress: patient.walletAddress,
           name: patient.name,
-          bloodType: patient.bloodType,
-          consentStatus: patient.consentStatus,
-          lastUpdated: patient.lastUpdated,
-          recordCount: patient.ehrRecordCount || 0
+          bloodType: patient.bloodType || 'N/A',
+          consentStatus: (patient.consentStatus || 'not_granted') as PatientSearchResult['consentStatus'],
+          lastUpdated: patient.lastUpdated || patient.registeredAt || new Date().toISOString(),
+          recordCount: patient.ehrRecordCount || 0,
+          source: 'search'
         }));
 
+        const formattedResults: PatientSearchResult[] = Array.from(
+          new Map<string, PatientSearchResult>(formattedRaw.map((p) => [p.patientAddress, p])).values()
+        )
         setSearchResults(formattedResults);
       }
     } catch (err: any) {
@@ -70,16 +150,6 @@ const DoctorPatientSearch: React.FC<DoctorPatientSearchProps> = ({ onViewEHR }) 
       setSearchResults([]);
     } finally {
       setIsSearching(false);
-    }
-  };
-
-  const handleRequestConsent = async (patientAddress: string) => {
-    try {
-      // Mock consent request - replace with actual API call
-      alert(`Consent request sent to patient ${patientAddress}`);
-    } catch (err) {
-      console.error('Error requesting consent:', err);
-      alert('Failed to send consent request');
     }
   };
 
@@ -103,7 +173,7 @@ const DoctorPatientSearch: React.FC<DoctorPatientSearchProps> = ({ onViewEHR }) 
         return (
           <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
             <AlertCircle className="w-3 h-3" />
-            Not Granted
+            Not Granted (View Limited)
           </span>
         );
     }
@@ -148,7 +218,7 @@ const DoctorPatientSearch: React.FC<DoctorPatientSearchProps> = ({ onViewEHR }) 
       {searchResults.length > 0 && (
         <div className="bg-white rounded-lg shadow-md p-6">
           <h3 className="text-lg font-bold text-gray-900 mb-4">
-            Search Results ({searchResults.length})
+            Patients ({searchResults.length})
           </h3>
 
           <div className="overflow-x-auto">
@@ -170,30 +240,20 @@ const DoctorPatientSearch: React.FC<DoctorPatientSearchProps> = ({ onViewEHR }) 
                     <td className="py-3 px-4 text-sm text-gray-600 font-mono">
                       {patient.patientAddress.slice(0, 6)}...{patient.patientAddress.slice(-4)}
                     </td>
-                    <td className="py-3 px-4 text-sm text-gray-900">{patient.bloodType.replace('_', ' ')}</td>
+                    <td className="py-3 px-4 text-sm text-gray-900">{patient.bloodType || 'N/A'}</td>
                     <td className="py-3 px-4">{getConsentBadge(patient.consentStatus)}</td>
                     <td className="py-3 px-4 text-sm text-gray-600">
                       {new Date(patient.lastUpdated).toLocaleDateString()}
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex gap-2">
-                        {patient.consentStatus === 'granted' ? (
-                          <button
-                            onClick={() => onViewEHR(patient.patientAddress)}
-                            className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-colors flex items-center gap-1"
-                          >
-                            <Eye className="w-4 h-4" />
-                            View EHR
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleRequestConsent(patient.patientAddress)}
-                            className="px-3 py-1 bg-gray-600 text-white text-sm rounded hover:bg-gray-700 transition-colors flex items-center gap-1"
-                          >
-                            <Send className="w-4 h-4" />
-                            Request Consent
-                          </button>
-                        )}
+                        <button
+                          onClick={() => onViewEHR(patient.patientAddress)}
+                          className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-colors flex items-center gap-1"
+                        >
+                          <Eye className="w-4 h-4" />
+                          View EHR
+                        </button>
                       </div>
                     </td>
                   </tr>

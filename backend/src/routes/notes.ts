@@ -12,7 +12,7 @@ const router = express.Router();
  * @desc    Get doctor's notes with filters and pagination
  * @access  Private (Doctor only)
  */
-router.get('/', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response) => {
   try {
     const doctorAddress = req.user?.walletAddress?.toLowerCase();
     const {
@@ -114,7 +114,7 @@ router.get('/', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRe
  * @desc    Get all notes for a specific patient
  * @access  Private (Doctor only)
  */
-router.get('/patient/:patientAddress', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/patient/:patientAddress', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response) => {
   try {
     const doctorAddress = req.user?.walletAddress?.toLowerCase();
     const { patientAddress } = req.params;
@@ -153,7 +153,7 @@ router.get('/patient/:patientAddress', authenticate, requireRole([UserRole.DOCTO
  * @desc    Get single note by ID
  * @access  Private (Doctor only)
  */
-router.get('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response) => {
   try {
     const doctorAddress = req.user?.walletAddress?.toLowerCase();
     const { noteId } = req.params;
@@ -190,7 +190,7 @@ router.get('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req:
  * @desc    Create new doctor note
  * @access  Private (Doctor only)
  */
-router.post('/', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response) => {
   try {
     const doctorAddress = req.user?.walletAddress?.toLowerCase();
     const doctorName = req.user?.name;
@@ -270,7 +270,7 @@ router.post('/', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthR
  * @desc    Update doctor note
  * @access  Private (Doctor only)
  */
-router.put('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.put('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response) => {
   try {
     const doctorAddress = req.user?.walletAddress?.toLowerCase();
     const { noteId } = req.params;
@@ -332,7 +332,7 @@ router.put('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req:
  * @desc    Delete doctor note
  * @access  Private (Doctor only)
  */
-router.delete('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.delete('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response) => {
   try {
     const doctorAddress = req.user?.walletAddress?.toLowerCase();
     const { noteId } = req.params;
@@ -371,7 +371,7 @@ router.delete('/:noteId', authenticate, requireRole([UserRole.DOCTOR]), async (r
  * @desc    Get notes statistics for doctor
  * @access  Private (Doctor only)
  */
-router.get('/stats/summary', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/stats/summary', authenticate, requireRole([UserRole.DOCTOR]), async (req: AuthRequest, res: Response) => {
   try {
     const doctorAddress = req.user?.walletAddress?.toLowerCase();
 

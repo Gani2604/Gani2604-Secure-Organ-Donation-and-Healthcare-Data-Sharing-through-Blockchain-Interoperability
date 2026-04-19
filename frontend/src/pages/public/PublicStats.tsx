@@ -1,111 +1,104 @@
 import { motion } from 'framer-motion'
-import { Heart, Activity, TrendingUp, MapPin, Clock, Award, Shield } from 'lucide-react'
+import { Activity, Award, FileText, Users } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useState, useEffect } from 'react'
+import {
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  AreaChart,
+  Area,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from 'recharts'
+
+type PublicDashboardStats = {
+  overview: {
+    totalUsers: number
+    verifiedDonors: number
+    completedAllocations: number
+    ehrRecords: number
+    blockchainTransactions: number
+    totalUsersGrowth?: number
+    verifiedDonorsGrowth?: number
+    completedAllocationsGrowth?: number
+    ehrRecordsGrowth?: number
+  }
+  registrationTrend?: Array<{ date: string; count: number }>
+  donorsByBloodType?: Array<{ bloodType: string; count: number }>
+  organRequestsByType?: Array<{ organ: string; count: number }>
+  ehrUploadsTrend?: Array<{ date: string; count: number }>
+  allocationSuccess?: { successful: number; failed: number; pending: number }
+}
 
 export function PublicStats() {
-  const [currentStoryIndex, setCurrentStoryIndex] = useState(0)
-  const [realTimeData, setRealTimeData] = useState({
-    donors: 1250,
-    livesSaved: 89,
-    activeRequests: 45,
-    successRate: 94.2,
-    avgWaitTime: 12.5,
-    totalHospitals: 156,
-    onlineNow: 2847,
-    todayMatches: 7
-  })
+  const [stats, setStats] = useState<PublicDashboardStats | null>(null)
 
-  // Simulate real-time updates
+  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316']
+
   useEffect(() => {
-    const interval = setInterval(() => {
-      setRealTimeData(prev => ({
-        ...prev,
-        onlineNow: prev.onlineNow + Math.floor(Math.random() * 10 - 5),
-        todayMatches: prev.todayMatches + (Math.random() > 0.8 ? 1 : 0)
-      }))
-    }, 5000)
-    return () => clearInterval(interval)
+    const load = async () => {
+      try {
+        const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+        const response = await fetch(`${baseUrl}/api/public/dashboard/stats`)
+        if (!response.ok) return
+
+        const payload = await response.json()
+        if (payload?.success && payload?.data?.overview) {
+          setStats(payload.data as PublicDashboardStats)
+        }
+      } catch {
+        // keep fallback zeros if backend is offline
+      }
+    }
+
+    load()
   }, [])
+
+  const overview = stats?.overview
 
   const keyStats = [
     {
-      title: "Registered Donors",
-      value: realTimeData.donors.toLocaleString(),
-      change: "+12% this month",
-      icon: <Heart className="h-8 w-8 text-red-500" />,
+      title: 'Total Users',
+      value: (overview?.totalUsers ?? 0).toLocaleString(),
+      change: 'Live dashboard data',
+      icon: <Users className="h-8 w-8 text-blue-500" />,
       color: "text-red-600",
       bgColor: "bg-red-50"
     },
     {
-      title: "Lives Saved",
-      value: realTimeData.livesSaved,
-      change: "+3 this week",
+      title: 'Verified Donors',
+      value: (overview?.verifiedDonors ?? 0).toLocaleString(),
+      change: 'Live dashboard data',
       icon: <Award className="h-8 w-8 text-green-500" />,
       color: "text-green-600",
       bgColor: "bg-green-50"
     },
     {
-      title: "Active Requests",
-      value: realTimeData.activeRequests,
-      change: "-2 today",
+      title: 'Completed Allocations',
+      value: (overview?.completedAllocations ?? 0).toLocaleString(),
+      change: 'Live dashboard data',
       icon: <Activity className="h-8 w-8 text-blue-500" />,
       color: "text-blue-600",
       bgColor: "bg-blue-50"
     },
     {
-      title: "Success Rate",
-      value: `${realTimeData.successRate}%`,
-      change: "+0.5% vs last month",
-      icon: <TrendingUp className="h-8 w-8 text-purple-500" />,
+      title: 'EHR Records',
+      value: (overview?.ehrRecords ?? 0).toLocaleString(),
+      change: 'Live dashboard data',
+      icon: <FileText className="h-8 w-8 text-purple-500" />,
       color: "text-purple-600",
       bgColor: "bg-purple-50"
     }
   ]
-
-  const organAvailability = [
-    { organ: "Kidney", available: 28, waiting: 145, compatibility: 85 },
-    { organ: "Heart", available: 8, waiting: 67, compatibility: 72 },
-    { organ: "Liver", available: 15, waiting: 89, compatibility: 78 },
-    { organ: "Lung", available: 12, waiting: 52, compatibility: 69 },
-    { organ: "Cornea", available: 45, waiting: 23, compatibility: 95 },
-    { organ: "Pancreas", available: 6, waiting: 34, compatibility: 65 }
-  ]
-
-  const successStories = [
-    {
-      title: "Sarah's Second Chance",
-      story: "After 18 months on the waiting list, Sarah received a kidney through MedLink's efficient matching system. Now she's back to her favorite hobby - mountain hiking.",
-      image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=200&h=150&fit=crop",
-      outcome: "Kidney Transplant Success"
-    },
-    {
-      title: "Michael's New Heart",
-      story: "MedLink's real-time matching connected Michael with a compatible heart donor in just 6 hours. The blockchain verification ensured complete transparency.",
-      image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=150&fit=crop",
-      outcome: "Heart Transplant Success"
-    },
-    {
-      title: "Emma's Gift of Sight",
-      story: "Thanks to MedLink's donor network, Emma received corneal transplants that restored her vision. She can now pursue her dream of becoming a graphic designer.",
-      image: "https://images.unsplash.com/photo-1494790108755-2616c94a3c1e?w=200&h=150&fit=crop",
-      outcome: "Corneal Transplant Success"
-    }
-  ]
-
-  const regionData = [
-    { region: "North America", donors: 425, recipients: 318, hospitals: 45 },
-    { region: "Europe", donors: 387, recipients: 295, hospitals: 52 },
-    { region: "Asia Pacific", donors: 298, recipients: 187, hospitals: 38 },
-    { region: "Latin America", donors: 140, recipients: 89, hospitals: 21 }
-  ]
-
-  useEffect(() => {
-    const storyInterval = setInterval(() => {
-      setCurrentStoryIndex((prev) => (prev + 1) % successStories.length)
-    }, 8000)
-    return () => clearInterval(storyInterval)
-  }, [successStories.length])
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 md:p-8">
@@ -123,7 +116,7 @@ export function PublicStats() {
         </p>
         <div className="flex items-center justify-center mt-4 space-x-2">
           <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
-          <span className="text-sm text-gray-500">Live Data • {realTimeData.onlineNow} users online</span>
+          <span className="text-sm text-gray-500">Live Data • {(overview?.totalUsers ?? 0).toLocaleString()} total users</span>
         </div>
       </motion.div>
 
@@ -156,187 +149,131 @@ export function PublicStats() {
         ))}
       </div>
 
-      {/* Organ Availability Dashboard */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="mb-8"
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">Organ Availability & Matching</CardTitle>
-            <p className="text-gray-600">Current inventory and compatibility rates</p>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {organAvailability.map((organ, index) => (
-                <div key={index} className="bg-gray-50 p-4 rounded-lg">
-                  <h4 className="font-semibold text-lg mb-2">{organ.organ}</h4>
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-600">Available:</span>
-                      <span className="font-medium text-green-600">{organ.available}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-600">Waiting:</span>
-                      <span className="font-medium text-orange-600">{organ.waiting}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">Compatibility:</span>
-                      <div className="flex items-center">
-                        <div className="w-16 h-2 bg-gray-200 rounded-full mr-2">
-                          <div 
-                            className="h-2 bg-blue-500 rounded-full" 
-                            style={{ width: `${organ.compatibility}%` }}
-                          ></div>
-                        </div>
-                        <span className="text-sm font-medium">{organ.compatibility}%</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+      {/* System Statistics Charts (matches Admin System Statistics, without recent activity) */}
+      {stats && (
+        <div className="space-y-8 mb-8">
+          {/* Charts Row 1 */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">📈 User Registrations Trend</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={250}>
+                  <LineChart data={stats.registrationTrend || []}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="date" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Line type="monotone" dataKey="count" stroke="#3b82f6" strokeWidth={2} name="Registrations" />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        {/* Global Distribution Map */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.6 }}
-        >
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">🩸 Donors by Blood Type</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie
+                      data={stats.donorsByBloodType || []}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={(entry: any) => `${entry.bloodType}: ${entry.count}`}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="count"
+                    >
+                      {(stats.donorsByBloodType || []).map((_, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Charts Row 2 */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">🫀 Organ Requests by Type</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={stats.organRequestsByType || []}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="organ" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="count" fill="#10b981" name="Requests" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">📊 EHR Uploads Trend</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={250}>
+                  <AreaChart data={stats.ehrUploadsTrend || []}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="date" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Area type="monotone" dataKey="count" stroke="#8b5cf6" fill="#8b5cf6" name="Uploads" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Charts Row 3 */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center">
-                <MapPin className="h-5 w-5 mr-2" />
-                Global Network
-              </CardTitle>
+              <CardTitle className="text-lg">✅ Allocation Success Rate</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {regionData.map((region, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                    <div>
-                      <h4 className="font-medium">{region.region}</h4>
-                      <p className="text-sm text-gray-600">{region.hospitals} partner hospitals</p>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-sm">
-                        <span className="text-green-600 font-medium">{region.donors}</span> donors
-                      </div>
-                      <div className="text-sm">
-                        <span className="text-blue-600 font-medium">{region.recipients}</span> recipients
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie
+                    data={[
+                      { name: 'Successful', value: stats.allocationSuccess?.successful ?? 0 },
+                      { name: 'Failed', value: stats.allocationSuccess?.failed ?? 0 },
+                      { name: 'Pending', value: stats.allocationSuccess?.pending ?? 0 },
+                    ]}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    paddingAngle={5}
+                    dataKey="value"
+                    label
+                  >
+                    <Cell fill="#10b981" />
+                    <Cell fill="#ef4444" />
+                    <Cell fill="#f59e0b" />
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
             </CardContent>
           </Card>
-        </motion.div>
-
-        {/* Real-time Activity */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.8 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <Activity className="h-5 w-5 mr-2" />
-                Real-time Activity
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
-                  <div className="flex items-center">
-                    <div className="w-3 h-3 bg-green-500 rounded-full mr-3"></div>
-                    <span className="font-medium">Today's Matches</span>
-                  </div>
-                  <span className="text-2xl font-bold text-green-600">{realTimeData.todayMatches}</span>
-                </div>
-                
-                <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
-                  <div className="flex items-center">
-                    <Clock className="h-4 w-4 text-blue-500 mr-3" />
-                    <span className="font-medium">Avg. Wait Time</span>
-                  </div>
-                  <span className="text-lg font-bold text-blue-600">{realTimeData.avgWaitTime} days</span>
-                </div>
-                
-                <div className="flex items-center justify-between p-3 bg-purple-50 rounded-lg">
-                  <div className="flex items-center">
-                    <Shield className="h-4 w-4 text-purple-500 mr-3" />
-                    <span className="font-medium">Platform Uptime</span>
-                  </div>
-                  <span className="text-lg font-bold text-purple-600">99.97%</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-
-      {/* Success Stories Carousel */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 1.0 }}
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">Success Stories</CardTitle>
-            <p className="text-gray-600">Real lives transformed through MedLink</p>
-          </CardHeader>
-          <CardContent>
-            <div className="relative overflow-hidden">
-              <motion.div
-                key={currentStoryIndex}
-                initial={{ opacity: 0, x: 100 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -100 }}
-                transition={{ duration: 0.5 }}
-                className="flex items-center space-x-6 p-6 bg-gradient-to-r from-blue-50 to-green-50 rounded-lg"
-              >
-                <img 
-                  src={successStories[currentStoryIndex].image}
-                  alt="Success Story"
-                  className="w-32 h-24 object-cover rounded-lg flex-shrink-0"
-                />
-                <div className="flex-1">
-                  <h3 className="text-xl font-semibold mb-2">
-                    {successStories[currentStoryIndex].title}
-                  </h3>
-                  <p className="text-gray-700 mb-3">
-                    {successStories[currentStoryIndex].story}
-                  </p>
-                  <span className="inline-block px-3 py-1 bg-green-100 text-green-800 text-sm font-medium rounded-full">
-                    {successStories[currentStoryIndex].outcome}
-                  </span>
-                </div>
-              </motion.div>
-              
-              <div className="flex justify-center mt-4 space-x-2">
-                {successStories.map((_, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setCurrentStoryIndex(index)}
-                    className={`w-2 h-2 rounded-full transition-colors ${
-                      index === currentStoryIndex ? 'bg-blue-500' : 'bg-gray-300'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+        </div>
+      )}
     </div>
   )
 }

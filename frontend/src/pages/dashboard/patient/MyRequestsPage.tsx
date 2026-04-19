@@ -38,7 +38,7 @@ export function MyRequestsPage() {
             patientAddress: req.patientAddress,
             organType: req.organType as OrganType,
             bloodType: req.bloodType as BloodType,
-            urgencyLevel: req.urgency,
+            urgencyLevel: req.urgencyLevel, // Use numeric urgencyLevel instead of string urgency
             medicalNotes: req.medicalNotes || 'Encrypted - View in secure dashboard',
             status: req.status === 'matched' ? RequestStatus.MATCHED :
                    req.status === 'approved' ? RequestStatus.APPROVED :

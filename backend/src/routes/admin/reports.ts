@@ -37,9 +37,7 @@ async function generateReportData(type: string, filters: any) {
       if (status) organQuery.status = status;
       if (hospitalId) organQuery.hospitalLocation = hospitalId;
       
-      const organs = await DonorPledge.find(organQuery)
-        .populate('donorId', 'name bloodType')
-        .lean();
+      const organs = await DonorPledge.find(organQuery).lean();
       
       return {
         title: 'Organ Status Report',
@@ -86,7 +84,8 @@ async function generateReportData(type: string, filters: any) {
 
     case 'user-activity':
       const userQuery: any = {};
-      if (userId) userQuery.userId = userId;
+      // User model identifies users by walletAddress; support either filter name/value.
+      if (userId) userQuery.walletAddress = String(userId).toLowerCase();
       
       const users = await User.find(userQuery)
         .select('walletAddress name email role verified createdAt lastLogin')
@@ -196,6 +195,17 @@ router.post(
       const { type, title, description, filters, format } = req.body;
       const user = (req as any).user;
 
+      const generatedByUserId: string =
+        user?.walletAddress ||
+        user?._id?.toString?.() ||
+        user?.id ||
+        'unknown';
+
+      const generatedByUserName: string =
+        user?.name ||
+        user?.email ||
+        generatedByUserId;
+
       // Generate unique report ID
       const reportCount = await Report.countDocuments();
       const reportId = `RPT-${String(reportCount + 1).padStart(6, '0')}`;
@@ -209,8 +219,8 @@ router.post(
         format,
         status: 'generating',
         generatedBy: {
-          userId: user.userId,
-          userName: user.name || user.email
+          userId: generatedByUserId,
+          userName: generatedByUserName
         },
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days
       });
@@ -232,25 +242,27 @@ router.post(
             fs.mkdirSync(reportsDir, { recursive: true });
           }
 
+          const toRelativeReportPath = (fileName: string) => path.posix.join('reports', fileName);
+
           if (format === 'csv') {
             const csvContent = generateCSV(reportData.data);
             const filePath = path.join(reportsDir, `${reportId}.csv`);
             fs.writeFileSync(filePath, csvContent);
-            fileUrl = `/reports/${reportId}.csv`;
+            fileUrl = toRelativeReportPath(`${reportId}.csv`);
             fileSize = Buffer.byteLength(csvContent);
           } else if (format === 'excel') {
             // For now, generate CSV (Excel generation requires additional libraries)
             const csvContent = generateCSV(reportData.data);
             const filePath = path.join(reportsDir, `${reportId}.csv`);
             fs.writeFileSync(filePath, csvContent);
-            fileUrl = `/reports/${reportId}.csv`;
+            fileUrl = toRelativeReportPath(`${reportId}.csv`);
             fileSize = Buffer.byteLength(csvContent);
           } else if (format === 'pdf') {
             // For now, generate CSV (PDF generation requires additional libraries)
             const csvContent = generateCSV(reportData.data);
             const filePath = path.join(reportsDir, `${reportId}.csv`);
             fs.writeFileSync(filePath, csvContent);
-            fileUrl = `/reports/${reportId}.csv`;
+            fileUrl = toRelativeReportPath(`${reportId}.csv`);
             fileSize = Buffer.byteLength(csvContent);
           }
 
@@ -571,7 +583,15 @@ router.get(
         });
       }
 
-      const filePath = path.join(process.cwd(), report.fileUrl);
+      // Ensure the path is relative (avoid Windows treating leading '/' as absolute)
+      const relative = String(report.fileUrl).replace(/^[/\\]+/, '');
+      const filePath = path.resolve(process.cwd(), relative);
+
+      // Prevent path traversal outside the project directory
+      const projectRoot = path.resolve(process.cwd());
+      if (!filePath.startsWith(projectRoot + path.sep)) {
+        return res.status(400).json({ success: false, message: 'Invalid report path' });
+      }
 
       if (!fs.existsSync(filePath)) {
         return res.status(404).json({

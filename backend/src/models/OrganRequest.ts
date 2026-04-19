@@ -6,12 +6,17 @@ import { OrganType, BloodType, UrgencyLevel, RequestStatus } from '../config/con
  */
 export interface IOrganRequest extends Document {
   patientAddress: string; // Reference to User wallet address
+  patientName?: string; // Patient's full name
+  age?: number; // Patient's age
+  contactPhone?: string; // Patient's contact phone
   organType: OrganType;
   urgency: UrgencyLevel;
   bloodType: BloodType;
   medicalReport: string; // Encrypted medical report
   medicalReportHash: string; // Hash for blockchain
   matchedDonorId?: string; // Reference to DonorPledge _id
+  excludedDonorPledgeIds?: mongoose.Types.ObjectId[]; // DonorPledge _ids rejected for this request
+  excludedDonorAddresses?: string[]; // Donor wallet addresses rejected for this request
   blockchainTxHash?: string;
   status: RequestStatus;
   priority: number; // Calculated priority based on urgency and wait time
@@ -36,6 +41,22 @@ const OrganRequestSchema = new Schema<IOrganRequest>({
     lowercase: true,
     match: /^0x[a-fA-F0-9]{40}$/,
     index: true
+  },
+  
+  patientName: {
+    type: String,
+    trim: true
+  },
+  
+  age: {
+    type: Number,
+    min: 0,
+    max: 150
+  },
+  
+  contactPhone: {
+    type: String,
+    trim: true
   },
   
   organType: {
@@ -74,6 +95,18 @@ const OrganRequestSchema = new Schema<IOrganRequest>({
     type: Schema.Types.ObjectId,
     ref: 'DonorPledge',
     index: true
+  },
+
+  excludedDonorPledgeIds: {
+    type: [Schema.Types.ObjectId],
+    ref: 'DonorPledge',
+    default: []
+  },
+
+  excludedDonorAddresses: {
+    type: [String],
+    default: [],
+    lowercase: true
   },
   
   blockchainTxHash: {
@@ -138,6 +171,7 @@ OrganRequestSchema.index({ organType: 1, bloodType: 1, status: 1 });
 OrganRequestSchema.index({ hospitalId: 1, status: 1 });
 OrganRequestSchema.index({ priority: -1, createdAt: 1 });
 OrganRequestSchema.index({ patientAddress: 1, status: 1 });
+OrganRequestSchema.index({ status: 1, excludedDonorPledgeIds: 1 });
 
 // Pre-save middleware
 OrganRequestSchema.pre('save', function(this: IOrganRequest, next: any) {

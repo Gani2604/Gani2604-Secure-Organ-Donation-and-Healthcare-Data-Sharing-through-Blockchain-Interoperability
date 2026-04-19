@@ -2,12 +2,17 @@ import mongoose, { Document } from 'mongoose';
 import { OrganType, BloodType, UrgencyLevel, RequestStatus } from '../config/constants';
 export interface IOrganRequest extends Document {
     patientAddress: string;
+    patientName?: string;
+    age?: number;
+    contactPhone?: string;
     organType: OrganType;
     urgency: UrgencyLevel;
     bloodType: BloodType;
     medicalReport: string;
     medicalReportHash: string;
     matchedDonorId?: string;
+    excludedDonorPledgeIds?: mongoose.Types.ObjectId[];
+    excludedDonorAddresses?: string[];
     blockchainTxHash?: string;
     status: RequestStatus;
     priority: number;

@@ -1,29 +1,39 @@
 import { Outlet, Link } from 'react-router-dom'
+import { Heart } from 'lucide-react'
 
 export function PublicLayout() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+      <header className="border-b bg-white/95 backdrop-blur-sm sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-green-500 rounded-lg"></div>
-            <span className="text-xl font-bold text-gray-900">MedLink</span>
-          </div>
+          <Link to="/" className="flex items-center space-x-3 group">
+            {/* Organ Donation Logo */}
+            <div className="relative">
+              <img src="/logo.svg" alt="MedLink Logo" className="w-12 h-12 transition-transform group-hover:scale-110" />
+            </div>
+            <div>
+              <span className="text-2xl font-bold text-[#0B1E3D]">MedLink</span>
+              <p className="text-xs text-gray-500 -mt-1">Organ Donation Platform</p>
+            </div>
+          </Link>
           
           <nav className="hidden md:flex items-center space-x-6">
-            <Link to="/" className="text-gray-600 hover:text-gray-900 transition-colors">
+            <Link to="/" className="text-gray-700 hover:text-[#0B1E3D] transition-all font-medium relative group">
               Home
+              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#0B1E3D] group-hover:w-full transition-all duration-300"></span>
             </Link>
-            <Link to="/stats" className="text-gray-600 hover:text-gray-900 transition-colors">
+            <Link to="/stats" className="text-gray-700 hover:text-[#0B1E3D] transition-all font-medium relative group">
               Statistics
+              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#0B1E3D] group-hover:w-full transition-all duration-300"></span>
             </Link>
-            <Link to="/about" className="text-gray-600 hover:text-gray-900 transition-colors">
+            <Link to="/about" className="text-gray-700 hover:text-[#0B1E3D] transition-all font-medium relative group">
               About
+              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#0B1E3D] group-hover:w-full transition-all duration-300"></span>
             </Link>
             <Link 
               to="/connect" 
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+              className="bg-[#0B1E3D] text-white px-6 py-2.5 rounded-lg hover:bg-blue-600 hover:shadow-lg hover:scale-105 transition-all duration-300 font-medium"
             >
               Connect Wallet
             </Link>
@@ -37,16 +47,16 @@ export function PublicLayout() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-gray-900 text-white py-12">
+      <footer className="bg-[#0B1E3D] text-white py-12">
         <div className="max-w-6xl mx-auto px-4">
           <div className="grid md:grid-cols-4 gap-8">
             <div>
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="w-6 h-6 bg-gradient-to-r from-blue-500 to-green-500 rounded"></div>
-                <span className="text-lg font-bold">MedLink</span>
+              <div className="flex items-center space-x-3 mb-4">
+                <img src="/logo.svg" alt="MedLink Logo" className="w-12 h-12 brightness-0 invert" />
+                <span className="text-xl font-bold">MedLink</span>
               </div>
-              <p className="text-gray-400 text-sm">
-                Secure healthcare data sharing through blockchain technology.
+              <p className="text-gray-300 text-sm leading-relaxed">
+                Secure organ donation and healthcare data sharing through blockchain technology.
               </p>
             </div>
             
@@ -80,7 +90,7 @@ export function PublicLayout() {
           </div>
           
           <div className="border-t border-gray-800 mt-8 pt-8 text-center text-sm text-gray-400">
-            <p>&copy; 2024 MedLink. All rights reserved. Built with ❤️ for better healthcare.</p>
+            <p>&copy; 2025 MedLink. All rights reserved. Built with ❤️ for better healthcare.</p>
           </div>
         </div>
       </footer>

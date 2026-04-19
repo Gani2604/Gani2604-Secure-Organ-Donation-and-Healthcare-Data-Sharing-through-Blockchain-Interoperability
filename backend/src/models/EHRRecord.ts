@@ -127,7 +127,7 @@ const EHRRecordSchema = new Schema<IEHRRecord>({
   
   expiryDate: {
     type: Date,
-    index: true
+    index: false
   }
 }, {
   timestamps: true,

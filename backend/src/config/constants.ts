@@ -44,6 +44,7 @@ export enum DonorStatus {
   PENDING = 'pending',
   VERIFIED = 'verified',
   ACTIVE = 'active',
+  MATCHED = 'matched',
   REVOKED = 'revoked'
 }
 
@@ -208,7 +209,9 @@ export const JWT_CONFIG = {
 // Rate Limiting
 export const RATE_LIMIT_CONFIG = {
   WINDOW_MS: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000'), // 15 minutes
-  MAX_REQUESTS: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100'),
+  // Default raised to better match typical SPA usage (navigation + polling).
+  // Can still be tightened via RATE_LIMIT_MAX_REQUESTS in production.
+  MAX_REQUESTS: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '1000'),
   SKIP_SUCCESS_REQUESTS: false,
   SKIP_FAILED_REQUESTS: false
 };

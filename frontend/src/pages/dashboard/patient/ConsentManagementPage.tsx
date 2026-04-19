@@ -88,7 +88,7 @@ export function ConsentManagementPage() {
     }
   }
 
-  const handleRevokeConsent = async (recordId: string, doctorAddress: string) => {
+  const handleRevokeConsent = async (consentId: string, granteeAddress: string) => {
     if (!confirm('Are you sure you want to revoke access? This action cannot be undone.')) {
       return
     }
@@ -97,7 +97,7 @@ export function ConsentManagementPage() {
       setError('')
       setSuccess('')
 
-      const response = await apiService.revokeMedicalRecordConsent(recordId, doctorAddress)
+      const response = await apiService.revokeMedicalRecordConsent(consentId, address!)
 
       if (response.success) {
         setSuccess('Access revoked successfully!')
@@ -127,7 +127,8 @@ export function ConsentManagementPage() {
     })
   }
 
-  const truncateAddress = (addr: string) => {
+  const truncateAddress = (addr: string | undefined) => {
+    if (!addr) return 'N/A'
     return `${addr.substring(0, 10)}...${addr.substring(addr.length - 8)}`
   }
 
@@ -264,7 +265,7 @@ export function ConsentManagementPage() {
             <Card
               key={consent.id}
               className={`${
-                !consent.isGranted
+                !(consent.isGranted || consent.isActive)
                   ? 'border-red-200 bg-red-50'
                   : isExpired(consent.expiresAt)
                   ? 'border-orange-200 bg-orange-50'
@@ -275,7 +276,7 @@ export function ConsentManagementPage() {
                 <div className="flex items-start justify-between">
                   <div className="flex items-start space-x-4">
                     <div className="flex-shrink-0 mt-1">
-                      {consent.isGranted && !isExpired(consent.expiresAt) ? (
+                      {(consent.isGranted || consent.isActive) && !isExpired(consent.expiresAt) ? (
                         <Unlock className="w-6 h-6 text-green-600" />
                       ) : (
                         <Lock className="w-6 h-6 text-red-600" />
@@ -285,9 +286,9 @@ export function ConsentManagementPage() {
                     <div className="flex-1">
                       <div className="flex items-center space-x-2 mb-2">
                         <h3 className="font-semibold text-gray-900">
-                          {consent.isGranted ? 'Access Granted' : 'Access Revoked'}
+                          {(consent.isGranted || consent.isActive) ? 'Access Granted' : 'Access Revoked'}
                         </h3>
-                        {consent.isGranted && !isExpired(consent.expiresAt) && (
+                        {(consent.isGranted || consent.isActive) && !isExpired(consent.expiresAt) && (
                           <span className="px-2 py-0.5 bg-green-100 text-green-800 text-xs font-medium rounded">
                             Active
                           </span>
@@ -304,7 +305,7 @@ export function ConsentManagementPage() {
                         <div>
                           <span className="font-medium">Doctor:</span>{' '}
                           <code className="text-xs bg-gray-100 px-2 py-0.5 rounded">
-                            {truncateAddress(consent.doctorAddress)}
+                            {truncateAddress(consent.granteeAddress || consent.doctorAddress)}
                           </code>
                         </div>
                         <div>
@@ -331,11 +332,11 @@ export function ConsentManagementPage() {
                     </div>
                   </div>
 
-                  {consent.isGranted && !isExpired(consent.expiresAt) && (
+                  {(consent.isGranted || consent.isActive) && !isExpired(consent.expiresAt) && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleRevokeConsent(consent.recordId, consent.doctorAddress)}
+                      onClick={() => handleRevokeConsent(consent.consentId, consent.granteeAddress || consent.doctorAddress)}
                       className="text-red-600 hover:text-red-700 hover:bg-red-50"
                     >
                       <Trash2 className="w-4 h-4 mr-1" />

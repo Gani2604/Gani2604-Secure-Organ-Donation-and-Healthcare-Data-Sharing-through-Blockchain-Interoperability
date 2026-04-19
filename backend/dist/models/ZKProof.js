@@ -50,6 +50,22 @@ const ZKProofSchema = new mongoose_1.Schema({
         required: true,
         index: true
     },
+    organType: {
+        type: String,
+        trim: true,
+        uppercase: true,
+        index: true
+    },
+    proofValid: {
+        type: Boolean,
+        default: undefined,
+        index: true
+    },
+    eligible: {
+        type: Boolean,
+        default: undefined,
+        index: true
+    },
     proofData: {
         proof: {
             type: mongoose_1.Schema.Types.Mixed,
@@ -96,7 +112,7 @@ const ZKProofSchema = new mongoose_1.Schema({
     expiresAt: {
         type: Date,
         required: true,
-        index: true
+        index: false
     },
     verifiedAt: {
         type: Date,

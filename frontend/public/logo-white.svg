@@ -1,0 +1,11 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Heart with heartbeat -->
+  <path d="M32 54C32 54 8 38 8 22C8 16 12 12 18 12C22 12 26 14 28 17C28.5 17.8 29.5 18 30.5 18H33.5C34.5 18 35.5 17.8 36 17C38 14 42 12 46 12C52 12 56 16 56 22C56 38 32 54 32 54Z" stroke="white" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <!-- Heartbeat line inside -->
+  <path d="M20 28H24L27 22L31 34L34 28H38" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <!-- Checkmark circle -->
+  <circle cx="48" cy="48" r="12" fill="#0B1E3D" stroke="white" stroke-width="2.5"/>
+  <path d="M43 48L47 52L53 44" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

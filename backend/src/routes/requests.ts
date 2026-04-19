@@ -6,6 +6,8 @@ import { devAuthBypass } from '../middleware/devAuth';
 import { BlockchainService } from '../utils/blockchain';
 import { BloodType, OrganType, UrgencyLevel, RequestStatus } from '../config/constants';
 import { OrganRequest } from '../models/OrganRequest';
+import { User } from '../models/User';
+import { emailService } from '../services/email';
 import { websocketService } from '../services/websocket';
 
 const router = express.Router();
@@ -46,12 +48,27 @@ const organTypeToString = (organType: OrganType | number): string => {
 const urgencyToString = (urgency: UrgencyLevel | number): string => {
   const urgencyNum = typeof urgency === 'number' ? urgency : Number(urgency);
   const mapping: Record<number, string> = {
-    [UrgencyLevel.LOW]: 'Low',
-    [UrgencyLevel.MEDIUM]: 'Medium',
-    [UrgencyLevel.HIGH]: 'High',
-    [UrgencyLevel.CRITICAL]: 'Critical'
+    0: 'Low',
+    1: 'Medium',
+    2: 'High',
+    3: 'Critical',
+    4: 'Emergency'
   };
   return mapping[urgencyNum] || 'Unknown';
+};
+
+const looksLikeEmail = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length > 3 && trimmed.includes('@') && !trimmed.includes(' ');
+};
+
+const getAdminNotificationEmail = (): string | null => {
+  const explicit = process.env.ADMIN_NOTIFICATION_EMAIL;
+  if (looksLikeEmail(explicit)) return explicit;
+  const fallback = process.env.SMTP_USER;
+  if (looksLikeEmail(fallback)) return fallback;
+  return null;
 };
 
 // Configure multer for medical reports
@@ -81,7 +98,9 @@ router.post('/create', authMiddleware, upload.single('doctorReport'), async (req
       bloodType,
       medicalCondition,
       hospitalName,
-      patientAddress
+      patientAddress,
+      txHash: clientTxHashRaw,
+      gasUsed: clientGasUsedRaw
     } = req.body;
 
     if (!organType || !urgency || !bloodType || !medicalCondition || !hospitalName || !patientAddress) {
@@ -119,61 +138,83 @@ router.post('/create', authMiddleware, upload.single('doctorReport'), async (req
         .digest('hex');
     }
 
-    let txHash = '0x' + crypto.randomBytes(32).toString('hex');
-    let gasUsed = '0';
+    const clientTxHash = typeof clientTxHashRaw === 'string' ? clientTxHashRaw.trim() : '';
+    const clientGasUsed = typeof clientGasUsedRaw === 'string' ? clientGasUsedRaw.trim() : '';
 
-    // Urgency: 0=LOW, 1=MEDIUM, 2=HIGH, 3=CRITICAL, 4=EMERGENCY
+    let txHash = clientTxHash && clientTxHash.startsWith('0x')
+      ? clientTxHash
+      : ('0x' + crypto.randomBytes(32).toString('hex'));
+    let gasUsed = clientGasUsed || '0';
+
+    // Smart contract supports UrgencyLevel enum: 0=LOW, 1=MEDIUM, 2=HIGH, 3=CRITICAL
     // Frontend sends: 1=LOW, 2=MEDIUM, 3=HIGH, 4=CRITICAL, 5=EMERGENCY
-    // So we need to subtract 1 to match the smart contract enum
-    const urgencyEnum = parseInt(urgency) - 1;
-    
-    // Validate urgency is in valid range (0-4)
-    if (urgencyEnum < 0 || urgencyEnum > 4) {
+    // Emergency does not exist on-chain, so we map EMERGENCY -> CRITICAL for blockchain calls.
+    const urgencyParsed = parseInt(urgency, 10);
+    if (!Number.isFinite(urgencyParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid urgency level. Must be a number between 1 and 5'
+      });
+    }
+
+    const urgencyEnumRaw = urgencyParsed - 1; // 0..4
+    if (urgencyEnumRaw < 0 || urgencyEnumRaw > 4) {
       return res.status(400).json({
         success: false,
         message: 'Invalid urgency level. Must be between 1 and 5'
       });
     }
 
-    // Try to create organ request on blockchain
-    try {
-      console.log('🔗 Attempting blockchain transaction for organ request...');
-      
-      // Convert to enum numbers
-      const organTypeMap: Record<string, number> = {
-        'HEART': 0, 'LIVER': 1, 'KIDNEY': 2, 'LUNGS': 3, 'LUNG': 3, 'PANCREAS': 4,
-        // Frontend sends these but backend only supports 5 organs - map as fallback
-        'CORNEA': 2, 'INTESTINE': 1, 'TISSUE': 2, 'BONE_MARROW': 2
-      };
-      const bloodTypeMap: Record<string, number> = {
-        'A_POS': 0, 'A_NEG': 1, 'B_POS': 2, 'B_NEG': 3,
-        'O_POS': 4, 'O_NEG': 5, 'AB_POS': 6, 'AB_NEG': 7
-      };
-      
-      const organEnum = organTypeMap[organType] ?? 0;
-      const bloodEnum = bloodTypeMap[bloodType] ?? 4;
-      
-      const blockchainResult = await BlockchainService.createOrganRequestOnChain({
-        organType: organEnum as OrganType,
-        urgency: urgencyEnum as UrgencyLevel,
-        bloodType: bloodEnum as BloodType,
-        medicalNotes: medicalCondition
-      });
-      
-      // Use real transaction hash
-      txHash = blockchainResult.txHash;
-      gasUsed = blockchainResult.gasUsed;
-      console.log(`✅ Blockchain transaction successful!`);
+    const urgencyEnum = urgencyEnumRaw >= UrgencyLevel.CRITICAL
+      ? UrgencyLevel.CRITICAL
+      : (urgencyEnumRaw as UrgencyLevel);
+
+    // Try to create organ request on blockchain.
+    // If frontend provided a txHash (MetaMask-signed), skip server-side signing to avoid duplicate on-chain requests.
+    if (clientTxHash) {
+      console.log('✅ Using client-provided MetaMask transaction hash for organ request');
       console.log(`   TX Hash: ${txHash}`);
-      console.log(`   Gas Used: ${gasUsed}`);
-      
-    } catch (blockchainError: any) {
-      console.error('❌ Blockchain transaction failed:', blockchainError.message);
-      return res.status(500).json({
-        success: false,
-        error: 'Blockchain transaction failed. Please ensure Ganache is running and contracts are deployed.',
-        details: blockchainError.message
-      });
+      if (gasUsed && gasUsed !== '0') console.log(`   Gas Used: ${gasUsed}`);
+    } else {
+      try {
+        console.log('🔗 Attempting blockchain transaction for organ request...');
+        
+        // Convert to enum numbers
+        const organTypeMap: Record<string, number> = {
+          'HEART': 0, 'LIVER': 1, 'KIDNEY': 2, 'LUNGS': 3, 'LUNG': 3, 'PANCREAS': 4,
+          // Frontend sends these but backend only supports 5 organs - map as fallback
+          'CORNEA': 2, 'INTESTINE': 1, 'TISSUE': 2, 'BONE_MARROW': 2
+        };
+        const bloodTypeMap: Record<string, number> = {
+          'A_POS': 0, 'A_NEG': 1, 'B_POS': 2, 'B_NEG': 3,
+          'O_POS': 4, 'O_NEG': 5, 'AB_POS': 6, 'AB_NEG': 7
+        };
+        
+        const organEnum = organTypeMap[organType] ?? 0;
+        const bloodEnum = bloodTypeMap[bloodType] ?? 4;
+        
+        const blockchainResult = await BlockchainService.createOrganRequestOnChain({
+          organType: organEnum as OrganType,
+          urgency: urgencyEnum as UrgencyLevel,
+          bloodType: bloodEnum as BloodType,
+          medicalNotes: medicalCondition
+        });
+        
+        // Use real transaction hash
+        txHash = blockchainResult.txHash;
+        gasUsed = blockchainResult.gasUsed;
+        console.log(`✅ Blockchain transaction successful!`);
+        console.log(`   TX Hash: ${txHash}`);
+        console.log(`   Gas Used: ${gasUsed}`);
+        
+      } catch (blockchainError: any) {
+        console.error('❌ Blockchain transaction failed:', blockchainError.message);
+        return res.status(500).json({
+          success: false,
+          error: 'Blockchain transaction failed. Please ensure Ganache is running and contracts are deployed.',
+          details: blockchainError.message
+        });
+      }
     }
 
     // Map blood type string to enum number (same as donors route)
@@ -234,9 +275,17 @@ router.post('/create', authMiddleware, upload.single('doctorReport'), async (req
       });
     }
 
+    // Extract patient name, age, and contact from request body
+    const patientName = req.body.patientName || undefined;
+    const patientAge = req.body.age ? parseInt(req.body.age) : undefined;
+    const contactPhone = req.body.contactPhone || undefined;
+
     // Create request with real blockchain txHash - Save to MongoDB
     const organRequest = new OrganRequest({
       patientAddress: patientAddress.toLowerCase(),
+      patientName,
+      age: patientAge,
+      contactPhone,
       organType: organTypeEnum,
       urgency: urgencyEnum, // Already validated and adjusted (0-4)
       bloodType: bloodTypeEnum,
@@ -281,6 +330,59 @@ router.post('/create', authMiddleware, upload.single('doctorReport'), async (req
       console.log(`📡 io.emit('admin:new-request', { _id: ${organRequest._id}, patientAddress: '${patientAddress}' })`);
     } catch (wsError) {
       console.error('⚠️ Failed to emit WebSocket event:', wsError);
+    }
+
+    // Email notifications (primary): notify admin that a new request exists
+    try {
+      const adminEmail = getAdminNotificationEmail();
+      if (adminEmail) {
+        const organLabel = organTypeToString(organRequest.organType);
+        const bloodLabel = bloodTypeToString(organRequest.bloodType);
+        const urgencyLabel = urgencyToString(organRequest.urgency);
+
+        const subject = `New Organ Request: ${organLabel} (${bloodLabel})`;
+        const html = `
+          <html>
+            <body style="font-family: Arial, sans-serif; padding: 16px;">
+              <h2 style="margin: 0 0 12px 0;">New Organ Request Created</h2>
+              <p style="margin: 0 0 8px 0;"><strong>Request ID:</strong> ${String(organRequest._id)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Patient:</strong> ${patientName || 'Unknown'} (${organRequest.patientAddress})</p>
+              <p style="margin: 0 0 8px 0;"><strong>Organ:</strong> ${organLabel}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Blood Type:</strong> ${bloodLabel}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Urgency:</strong> ${urgencyLabel}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Hospital:</strong> ${hospitalName}</p>
+              <p style="margin: 0; color: #666; font-size: 12px;">Created at: ${organRequest.createdAt?.toISOString?.() ?? new Date().toISOString()}</p>
+            </body>
+          </html>
+        `;
+        await emailService.sendCustomEmail(adminEmail, subject, html);
+      }
+    } catch (emailError) {
+      console.warn('⚠️ Failed to send admin organ-request email:', emailError);
+    }
+
+    // Optional: email the patient (confirmation) if we have a real email stored
+    try {
+      const patientUser = await User.findOne({ walletAddress: organRequest.patientAddress }).select('email name').lean();
+      const patientEmail = patientUser?.email;
+      if (looksLikeEmail(patientEmail)) {
+        const organLabel = organTypeToString(organRequest.organType);
+        const subject = `Organ Request Submitted: ${organLabel} - MedLink`;
+        const html = `
+          <html>
+            <body style="font-family: Arial, sans-serif; padding: 16px;">
+              <h2 style="margin: 0 0 12px 0;">Your organ request has been submitted</h2>
+              <p style="margin: 0 0 8px 0;">We have received your request and the hospital/admin team has been notified.</p>
+              <p style="margin: 0 0 8px 0;"><strong>Request ID:</strong> ${String(organRequest._id)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Organ:</strong> ${organLabel}</p>
+              <p style="margin: 0; color: #666; font-size: 12px;">You will be notified when a match is allocated.</p>
+            </body>
+          </html>
+        `;
+        await emailService.sendCustomEmail(patientEmail, subject, html);
+      }
+    } catch (emailError) {
+      console.warn('⚠️ Failed to send patient organ-request confirmation email:', emailError);
     }
 
     return res.status(201).json({
@@ -372,15 +474,21 @@ router.get('/my-requests/:patientAddress', authMiddleware, async (req, res) => {
           _id: request._id,
           requestId: request._id,
           patientAddress: patientAddr,
+          patientName: request.patientName || 'Unknown Patient',
+          age: request.age || 0,
+          contactPhone: request.contactPhone || 'N/A',
           organType: organTypeToString(request.organType),
           urgency: urgencyToString(request.urgency),
+          urgencyLevel: request.urgency, // Return numeric value for frontend badges
           bloodType: bloodTypeToString(request.bloodType), // Convert enum to string like "O+"
           status: request.status || 'pending',
           matchedDonorId: request.matchedDonorId ? String(request.matchedDonorId) : null,
           txHash: request.blockchainTxHash || null,
           createdAt: request.createdAt,
           priority: request.priority || 0,
-          hospitalId: request.hospitalId || 'N/A'
+          hospitalId: request.hospitalId || 'N/A',
+          medicalNotes: request.doctorNotes || '',
+          updatedAt: request.updatedAt || request.createdAt
         };
       })
     });

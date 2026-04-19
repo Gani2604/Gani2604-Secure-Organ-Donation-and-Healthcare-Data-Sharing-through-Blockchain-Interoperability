@@ -6,10 +6,10 @@ const EHRRegistry = artifacts.require("EHRRegistry");
 module.exports = async function(deployer, network, accounts) {
   console.log("\n🚀 Starting deployment with role initialization...\n");
   
-  // Use Admin account for all deployments
-  const adminAccount = '0x31f29a8490C37b3AB3831a9CE8c8964482D79668';   // Admin
-  const patientAccount = '0xE72D820147576dBD3C4E5b806e4195654C4557dA'; // Patient
-  const doctorAccount = '0x3163A00111011af736dC11C253C854BEEd3768ac';  // Doctor
+  // Use Ganache accounts
+  const adminAccount = accounts[0];    // Admin
+  const patientAccount = accounts[1];  // Patient
+  const doctorAccount = accounts[2];   // Doctor
   
   console.log("📋 Account Configuration:");
   console.log("   Deployer (Admin):", adminAccount);

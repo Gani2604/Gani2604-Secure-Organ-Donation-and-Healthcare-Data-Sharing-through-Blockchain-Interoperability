@@ -53,7 +53,8 @@ export const useAuthStore = create<AuthStore>()(
         
         // Store token in multiple places for compatibility (raw token only, no Bearer prefix)
         storage.set(STORAGE_KEYS.AUTH_TOKEN, normalizedToken);
-        localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, normalizedToken); // Use constant instead of 'authToken'
+        localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, normalizedToken); // medlink_auth_token
+        localStorage.setItem('token', normalizedToken); // Legacy compatibility
         
         // Store wallet address for axios interceptor
         if (user.walletAddress) {

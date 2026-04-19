@@ -238,7 +238,18 @@ Please choose the correct account in MetaMask that matches your role.
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex items-center justify-center p-4">
+    <div className="min-h-screen relative flex items-center justify-center p-4">
+      {/* Full Page Background Image */}
+      <div 
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{
+          backgroundImage: 'url(/hero-rbac.jpg)',
+        }}
+      >
+        {/* Dark overlay for better text readability */}
+        <div className="absolute inset-0 bg-[#0B1E3D]/80 backdrop-blur-sm"></div>
+      </div>
+      
       {/* Fullscreen MetaMask Opening Overlay */}
       {isConnecting && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 backdrop-blur-sm">
@@ -265,20 +276,18 @@ Please choose the correct account in MetaMask that matches your role.
         </div>
       )}
 
-      <div className="max-w-2xl w-full space-y-8">
+      <div className="max-w-2xl w-full space-y-8 relative z-10">
         <div className="text-center">
-          <div className="mx-auto w-16 h-16 bg-gradient-to-r from-blue-500 to-green-500 rounded-full flex items-center justify-center mb-4">
-            <Wallet className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome to MedLink</h1>
-          <p className="text-gray-600">
+          <img src="/logo-white.svg" alt="MedLink" className="mx-auto w-20 h-20 mb-4" />
+          <h1 className="text-4xl font-bold text-white mb-2">Welcome to MedLink</h1>
+          <p className="text-blue-100 text-lg">
             Choose your role to connect with MetaMask and access your dashboard
           </p>
         </div>
 
-        <Card>
+        <Card className="bg-white/95 backdrop-blur-md shadow-2xl border-0">
           <CardHeader>
-            <CardTitle className="text-center">
+            <CardTitle className="text-center text-2xl text-gray-900">
               Select Your Role
             </CardTitle>
           </CardHeader>
@@ -295,15 +304,15 @@ Please choose the correct account in MetaMask that matches your role.
                     key={index}
                     onClick={() => handleRoleClick(roleConfig)}
                     disabled={isConnecting}
-                    className="w-full p-4 rounded-lg border-2 transition-all duration-200 text-left hover:shadow-md border-gray-200 hover:border-gray-400 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full p-5 rounded-lg border-2 transition-all duration-200 text-left hover:shadow-xl hover:scale-105 border-gray-200 hover:border-gray-400 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <div className="flex items-center space-x-4">
                       <div className={`p-3 rounded-lg bg-gradient-to-r ${roleConfig.color} flex-shrink-0`}>
-                        <Icon className="w-5 h-5 text-white" />
+                        <Icon className="w-6 h-6 text-white" />
                       </div>
                       
                       <div className="flex-1">
-                        <h3 className="text-base font-semibold text-gray-900">
+                        <h3 className="text-lg font-semibold text-gray-900">
                           {roleConfig.name}
                         </h3>
                         <p className="text-sm text-gray-600 mt-1">
@@ -316,7 +325,7 @@ Please choose the correct account in MetaMask that matches your role.
               })}
             </div>
 
-            <div className="text-center text-sm text-gray-500 space-y-2">
+            <div className="text-center text-sm text-gray-500 space-y-2 pt-4 border-t">
               <p className="flex items-center justify-center space-x-1">
                 <span>🔗</span>
                 <span>All operations create real transactions on Ganache blockchain</span>

@@ -30,6 +30,7 @@ export declare enum DonorStatus {
     PENDING = "pending",
     VERIFIED = "verified",
     ACTIVE = "active",
+    MATCHED = "matched",
     REVOKED = "revoked"
 }
 export declare enum RequestStatus {

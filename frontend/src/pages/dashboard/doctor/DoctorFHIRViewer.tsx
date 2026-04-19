@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Search, Download, Copy, Share2, Check, FileJson, ExternalLink, AlertCircle, CheckCircle } from 'lucide-react'
+import { API_BASE_URL } from '@/utils/constants'
 
 interface Patient {
   address: string
@@ -31,229 +32,54 @@ export default function DoctorFHIRViewer() {
   const [shareEndpoint, setShareEndpoint] = useState('')
   const [sharing, setSharing] = useState(false)
 
-  // Mock patients
-  const mockPatients: Patient[] = [
-    { address: '0x1234567890123456789012345678901234567890', name: 'Priya Sharma', age: 45, bloodType: 'A+' },
-    { address: '0x2345678901234567890123456789012345678901', name: 'Arjun Patel', age: 38, bloodType: 'O+' },
-    { address: '0x3456789012345678901234567890123456789012', name: 'Deepak Reddy', age: 52, bloodType: 'B+' }
-  ];
-
-  // Mock FHIR data
-  const mockFHIRData: Record<string, Record<ResourceType, any>> = {
-    '0x1234567890123456789012345678901234567890': {
-      Patient: {
-        resourceType: 'Patient',
-        id: 'patient-001',
-        identifier: [
-          {
-            system: 'http://hospital.org/patients',
-            value: 'P-2024-001'
-          }
-        ],
-        name: [
-          {
-            use: 'official',
-            family: 'Sharma',
-            given: ['Priya']
-          }
-        ],
-        gender: 'female',
-        birthDate: '1979-01-15',
-        address: [
-          {
-            use: 'home',
-            line: ['123 MG Road'],
-            city: 'Mumbai',
-            state: 'Maharashtra',
-            postalCode: '400001',
-            country: 'India'
-          }
-        ],
-        telecom: [
-          {
-            system: 'phone',
-            value: '+91-98765-43210',
-            use: 'mobile'
-          },
-          {
-            system: 'email',
-            value: 'priya.sharma@email.com'
-          }
-        ]
-      },
-      Observation: {
-        resourceType: 'Observation',
-        id: 'obs-001',
-        status: 'final',
-        category: [
-          {
-            coding: [
-              {
-                system: 'http://terminology.hl7.org/CodeSystem/observation-category',
-                code: 'laboratory',
-                display: 'Laboratory'
-              }
-            ]
-          }
-        ],
-        code: {
-          coding: [
-            {
-              system: 'http://loinc.org',
-              code: '2160-0',
-              display: 'Creatinine'
-            }
-          ]
-        },
-        subject: {
-          reference: 'Patient/patient-001'
-        },
-        effectiveDateTime: '2024-01-15T10:30:00Z',
-        valueQuantity: {
-          value: 2.1,
-          unit: 'mg/dL',
-          system: 'http://unitsofmeasure.org',
-          code: 'mg/dL'
+  const fetchPatients = async () => {
+    setLoading(true)
+    try {
+      // TODO: Fetch real patients from API
+      const response = await fetch(`${API_BASE_URL}/doctor/patients`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
         }
-      },
-      Condition: {
-        resourceType: 'Condition',
-        id: 'condition-001',
-        clinicalStatus: {
-          coding: [
-            {
-              system: 'http://terminology.hl7.org/CodeSystem/condition-clinical',
-              code: 'active'
-            }
-          ]
-        },
-        verificationStatus: {
-          coding: [
-            {
-              system: 'http://terminology.hl7.org/CodeSystem/condition-ver-status',
-              code: 'confirmed'
-            }
-          ]
-        },
-        category: [
-          {
-            coding: [
-              {
-                system: 'http://terminology.hl7.org/CodeSystem/condition-category',
-                code: 'encounter-diagnosis',
-                display: 'Encounter Diagnosis'
-              }
-            ]
-          }
-        ],
-        code: {
-          coding: [
-            {
-              system: 'http://snomed.info/sct',
-              code: '709044004',
-              display: 'Chronic kidney disease stage 3'
-            }
-          ],
-          text: 'Chronic Kidney Disease Stage 3'
-        },
-        subject: {
-          reference: 'Patient/patient-001'
-        },
-        onsetDateTime: '2023-06-10'
-      },
-      MedicationRequest: {
-        resourceType: 'MedicationRequest',
-        id: 'med-001',
-        status: 'active',
-        intent: 'order',
-        medicationCodeableConcept: {
-          coding: [
-            {
-              system: 'http://www.nlm.nih.gov/research/umls/rxnorm',
-              code: '197361',
-              display: 'Lisinopril 10 MG Oral Tablet'
-            }
-          ],
-          text: 'Lisinopril 10mg'
-        },
-        subject: {
-          reference: 'Patient/patient-001'
-        },
-        authoredOn: '2024-01-10',
-        dosageInstruction: [
-          {
-            text: 'Take 1 tablet daily',
-            timing: {
-              repeat: {
-                frequency: 1,
-                period: 1,
-                periodUnit: 'd'
-              }
-            },
-            route: {
-              coding: [
-                {
-                  system: 'http://snomed.info/sct',
-                  code: '26643006',
-                  display: 'Oral route'
-                }
-              ]
-            }
-          }
-        ]
-      },
-      AllergyIntolerance: {
-        resourceType: 'AllergyIntolerance',
-        id: 'allergy-001',
-        clinicalStatus: {
-          coding: [
-            {
-              system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical',
-              code: 'active'
-            }
-          ]
-        },
-        verificationStatus: {
-          coding: [
-            {
-              system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification',
-              code: 'confirmed'
-            }
-          ]
-        },
-        type: 'allergy',
-        category: ['medication'],
-        criticality: 'high',
-        code: {
-          coding: [
-            {
-              system: 'http://www.nlm.nih.gov/research/umls/rxnorm',
-              code: '7984',
-              display: 'Penicillin'
-            }
-          ],
-          text: 'Penicillin'
-        },
-        patient: {
-          reference: 'Patient/patient-001'
-        },
-        reaction: [
-          {
-            manifestation: [
-              {
-                coding: [
-                  {
-                    system: 'http://snomed.info/sct',
-                    code: '271807003',
-                    display: 'Skin rash'
-                  }
-                ]
-              }
-            ],
-            severity: 'moderate'
-          }
-        ]
+      });
+      
+      if (!response.ok) throw new Error('Failed to fetch patients');
+      
+      const result = await response.json();
+      setPatients(result.data || []);
+    } catch (error) {
+      console.error('Error fetching patients:', error);
+      setPatients([]);
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchFHIRData = async (patientAddress: string, resourceType: ResourceType) => {
+    setLoading(true)
+    setIsValidFHIR(null)
+    try {
+      // Fetch real FHIR data from API
+      const response = await fetch(`${API_BASE_URL}/fhir/patient-data/${patientAddress}?resourceType=${resourceType}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      
+      if (!response.ok) throw new Error('Failed to fetch FHIR data');
+      
+      const result = await response.json();
+      const data = result.data || null;
+      setFhirData(data)
+      
+      // Validate FHIR
+      if (data) {
+        await validateFHIR(data)
       }
+    } catch (error) {
+      console.error('Error fetching FHIR data:', error);
+      setFhirData(null);
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -267,53 +93,8 @@ export default function DoctorFHIRViewer() {
     }
   }, [selectedPatient, activeResourceType])
 
-  const fetchPatients = async () => {
-    setLoading(true)
-    try {
-      await new Promise(resolve => setTimeout(resolve, 300))
-      setPatients(mockPatients)
-    } catch (error) {
-      console.error('Error fetching patients:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const fetchFHIRData = async (patientAddress: string, resourceType: ResourceType) => {
-    setLoading(true)
-    setIsValidFHIR(null)
-    try {
-      // TODO: Replace with actual API call
-      // const response = await fetch(`/api/fhir/patient-data/${patientAddress}?resourceType=${resourceType}`)
-      // const data = await response.json()
-      // setFhirData(data)
-      
-      await new Promise(resolve => setTimeout(resolve, 500))
-      const data = mockFHIRData[patientAddress]?.[resourceType] || null
-      setFhirData(data)
-      
-      // Validate FHIR
-      if (data) {
-        await validateFHIR(data)
-      }
-    } catch (error) {
-      console.error('Error fetching FHIR data:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const validateFHIR = async (data: any) => {
     try {
-      // TODO: Replace with actual validation API
-      // const response = await fetch('/api/fhir/validate', {
-      //   method: 'POST',
-      //   body: JSON.stringify(data)
-      // })
-      // const result = await response.json()
-      // setIsValidFHIR(result.valid)
-      
-      await new Promise(resolve => setTimeout(resolve, 300))
       // Simple validation: check if has resourceType
       setIsValidFHIR(data && data.resourceType !== undefined)
     } catch (error) {
@@ -336,16 +117,14 @@ export default function DoctorFHIRViewer() {
   }
 
   const downloadFHIRBundle = () => {
-    if (!selectedPatient) return
+    if (!selectedPatient || !fhirData) return
 
-    // Create FHIR Bundle with all resources
+    // Create FHIR Bundle with current resource
     const bundle = {
       resourceType: 'Bundle',
       type: 'collection',
       timestamp: new Date().toISOString(),
-      entry: Object.values(mockFHIRData[selectedPatient.address] || {}).map(resource => ({
-        resource
-      }))
+      entry: [{ resource: fhirData }]
     }
 
     const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' })

@@ -38,6 +38,7 @@ var DonorStatus;
     DonorStatus["PENDING"] = "pending";
     DonorStatus["VERIFIED"] = "verified";
     DonorStatus["ACTIVE"] = "active";
+    DonorStatus["MATCHED"] = "matched";
     DonorStatus["REVOKED"] = "revoked";
 })(DonorStatus || (exports.DonorStatus = DonorStatus = {}));
 var RequestStatus;
@@ -178,7 +179,7 @@ exports.JWT_CONFIG = {
 };
 exports.RATE_LIMIT_CONFIG = {
     WINDOW_MS: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000'),
-    MAX_REQUESTS: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100'),
+    MAX_REQUESTS: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '1000'),
     SKIP_SUCCESS_REQUESTS: false,
     SKIP_FAILED_REQUESTS: false
 };

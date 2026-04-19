@@ -10,10 +10,11 @@ export const BLOCKCHAIN_CONFIG = {
 }
 
 export const CONTRACT_ADDRESSES: ContractAddresses = {
-  MedLinkAccessControl: import.meta.env.VITE_ACCESS_CONTROL_ADDRESS || '0xCfEB869F69431e42cdB54A4F4f105C19C080A601',
-  DonorRegistry: import.meta.env.VITE_DONOR_REGISTRY_ADDRESS || '0x254dffcd3277C0b1660F6d42EFbB754edaBAbC2B', 
-  EHRRegistry: import.meta.env.VITE_EHR_REGISTRY_ADDRESS || '0xD833215cBcc3f914bD1C9ece3EE7BF8B14f841bb',
-  OrganAllocation: import.meta.env.VITE_ORGAN_ALLOCATION_ADDRESS || '0xC89Ce4735882C9F0f0FE26686c53074E09B0D550'
+  // Defaults match the backend Ganache deployment (backend/.env)
+  MedLinkAccessControl: import.meta.env.VITE_ACCESS_CONTROL_ADDRESS || '0x06089dCD1102203B50fC8A35c8e8bBD961F60363',
+  DonorRegistry: import.meta.env.VITE_DONOR_REGISTRY_ADDRESS || '0xbA1F05b9A14F69Ff8609096f10ebd2aBaA28FDa2',
+  EHRRegistry: import.meta.env.VITE_EHR_REGISTRY_ADDRESS || '0x5aB1a2B7a01B45648DAEB8dC039c31995EDDaBA3',
+  OrganAllocation: import.meta.env.VITE_ORGAN_ALLOCATION_ADDRESS || '0x16697A5659A0927f6370FC17077CE3Ce99504a8C'
 }
 
 export const IPFS_CONFIG = {

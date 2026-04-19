@@ -118,7 +118,7 @@ const EHRRecordSchema = new mongoose_1.Schema({
     },
     expiryDate: {
         type: Date,
-        index: true
+        index: false
     }
 }, {
     timestamps: true,

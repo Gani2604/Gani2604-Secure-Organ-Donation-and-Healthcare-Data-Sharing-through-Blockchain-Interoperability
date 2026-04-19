@@ -1036,7 +1036,7 @@
   },
   "networks": {},
   "schemaVersion": "3.4.16",
-  "updatedAt": "2026-01-29T17:02:56.796Z",
+  "updatedAt": "2026-02-05T07:24:08.032Z",
   "devdoc": {
     "details": "External interface of AccessControl declared to support ERC165 detection.",
     "events": {

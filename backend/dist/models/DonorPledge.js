@@ -40,10 +40,20 @@ const DonorPledgeSchema = new mongoose_1.Schema({
     donorAddress: {
         type: String,
         required: true,
-        unique: true,
         lowercase: true,
         match: /^0x[a-fA-F0-9]{40}$/,
         index: true
+    },
+    registeredBy: {
+        type: String,
+        lowercase: true,
+        match: /^0x[a-fA-F0-9]{40}$/,
+        index: true
+    },
+    relation: {
+        type: String,
+        enum: ['self', 'spouse', 'child', 'parent', 'sibling', 'other'],
+        default: 'self'
     },
     name: {
         type: String,

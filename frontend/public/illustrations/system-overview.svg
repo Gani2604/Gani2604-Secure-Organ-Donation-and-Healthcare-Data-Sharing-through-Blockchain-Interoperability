@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="800" viewBox="0 0 1200 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#F0FDFA"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <linearGradient id="link" x1="260" y1="400" x2="940" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3B82F6" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#0EA5E9" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#22C55E" stop-opacity="0.55"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#0F172A" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="800" fill="url(#bg)"/>
+
+  <!-- central blockchain + cloud hub -->
+  <g filter="url(#shadow)">
+    <rect x="450" y="270" width="300" height="240" rx="28" fill="url(#panel)" stroke="#CBD5E1"/>
+
+    <!-- cloud -->
+    <path d="M600 315c-32 0-59 19-71 46-28 1-50 25-50 53 0 30 24 54 54 54h250c28 0 50-22 50-50 0-26-20-48-44-50-9-34-40-59-77-59-19 0-36 6-50 16-13-7-29-10-46-10z" fill="#FFFFFF" stroke="#CBD5E1"/>
+
+    <!-- mini chain blocks -->
+    <rect x="505" y="450" width="64" height="46" rx="14" fill="#DBEAFE"/>
+    <rect x="578" y="450" width="64" height="46" rx="14" fill="#E0F2FE"/>
+    <rect x="651" y="450" width="64" height="46" rx="14" fill="#DCFCE7"/>
+    <path d="M569 473h9" stroke="#0EA5E9" stroke-width="6" stroke-linecap="round"/>
+    <path d="M642 473h9" stroke="#22C55E" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <!-- edge nodes: hospitals, doctors, patients, donor/organ network -->
+  <g filter="url(#shadow)">
+    <!-- hospitals -->
+    <rect x="90" y="210" width="210" height="150" rx="22" fill="url(#panel)" stroke="#CBD5E1"/>
+    <rect x="120" y="240" width="150" height="40" rx="12" fill="#E0F2FE"/>
+    <g opacity="0.9">
+      <rect x="206" y="248" width="28" height="28" rx="7" fill="#3B82F6"/>
+      <path d="M220 254v16" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+      <path d="M212 262h16" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+    </g>
+
+    <rect x="900" y="210" width="210" height="150" rx="22" fill="url(#panel)" stroke="#CBD5E1"/>
+    <rect x="930" y="240" width="150" height="40" rx="12" fill="#DCFCE7"/>
+    <g opacity="0.9">
+      <rect x="1016" y="248" width="28" height="28" rx="7" fill="#22C55E"/>
+      <path d="M1030 254v16" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+      <path d="M1022 262h16" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+    </g>
+
+    <!-- doctor -->
+    <circle cx="200" cy="560" r="58" fill="#E0F2FE"/>
+    <circle cx="200" cy="538" r="22" fill="#7DD3FC"/>
+    <path d="M158 600c12-28 36-42 42-42h0c6 0 30 14 42 42" fill="#7DD3FC"/>
+
+    <!-- patient -->
+    <circle cx="1000" cy="560" r="58" fill="#DCFCE7"/>
+    <circle cx="1000" cy="538" r="22" fill="#86EFAC"/>
+    <path d="M958 600c12-28 36-42 42-42h0c6 0 30 14 42 42" fill="#86EFAC"/>
+
+    <!-- organ network (heart) -->
+    <path d="M600 690c-8 0-15-3-21-8-62-52-106-89-132-122-28-36-36-78-17-112 17-30 50-48 87-48 30 0 58 12 77 33 19-21 47-33 77-33 37 0 70 18 87 48 19 34 11 76-17 112-26 33-70 70-132 122-6 5-13 8-21 8z" fill="#FF3B6B" opacity="0.9"/>
+  </g>
+
+  <!-- links to hub -->
+  <g opacity="0.9">
+    <path d="M300 285C390 300 420 320 450 350" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M900 285C810 300 780 320 750 350" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M258 560C350 540 410 520 470 500" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M942 560C850 540 790 520 730 500" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M600 632C600 592 600 552 600 510" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+
+    <circle cx="450" cy="350" r="7" fill="#3B82F6"/>
+    <circle cx="750" cy="350" r="7" fill="#22C55E"/>
+    <circle cx="470" cy="500" r="7" fill="#0EA5E9"/>
+    <circle cx="730" cy="500" r="7" fill="#0EA5E9"/>
+    <circle cx="600" cy="510" r="7" fill="#22C55E"/>
+  </g>
+</svg>

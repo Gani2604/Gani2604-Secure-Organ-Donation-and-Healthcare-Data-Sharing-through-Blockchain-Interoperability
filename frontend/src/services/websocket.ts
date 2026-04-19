@@ -7,7 +7,8 @@ class WebSocketService {
   private socket: Socket | null = null;
   private isConnected: boolean = false;
   private reconnectAttempts: number = 0;
-  private maxReconnectAttempts: number = 5;
+  // Keep reconnecting during local development where backend may restart often
+  private maxReconnectAttempts: number = Number.POSITIVE_INFINITY;
   private listeners: Map<string, Set<Function>> = new Map();
 
   /**
@@ -30,9 +31,10 @@ class WebSocketService {
     console.debug('[WS] Attempting to authenticate socket with token:', normalizedToken ? normalizedToken.slice(0, 8) + '...' : 'NO TOKEN');
 
     this.socket = io(wsUrl, {
-      transports: ['websocket', 'polling'],
+      // Prefer polling first; websocket upgrade will happen when available
+      transports: ['polling', 'websocket'],
       reconnection: true,
-      reconnectionAttempts: this.maxReconnectAttempts,
+      reconnectionAttempts: this.maxReconnectAttempts as any,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
       timeout: 10000,
@@ -66,9 +68,11 @@ class WebSocketService {
     this.socket.on('connect_error', (error) => {
       console.error('❌ WebSocket connection error:', error);
       this.reconnectAttempts++;
-      
-      if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-        console.error('❌ Max reconnection attempts reached');
+
+      // Don't stop trying (backend may be temporarily down).
+      // We still emit a failure signal so UI can show an offline state if it wants.
+      if (this.reconnectAttempts === 5) {
+        console.error('❌ WebSocket still offline after 5 attempts (will keep retrying)');
         this.emit('connection:failed');
       }
     });

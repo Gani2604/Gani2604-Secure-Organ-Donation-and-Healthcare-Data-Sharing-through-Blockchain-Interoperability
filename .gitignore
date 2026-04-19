@@ -1,0 +1,20 @@
+# Environment files
+.env
+.env.*
+!*.env.example
+
+# Node
+node_modules/
+
+# Logs
+logs/
+*.log
+
+# Build outputs
+build/
+dist/
+coverage/
+
+# OS
+.DS_Store
+Thumbs.db

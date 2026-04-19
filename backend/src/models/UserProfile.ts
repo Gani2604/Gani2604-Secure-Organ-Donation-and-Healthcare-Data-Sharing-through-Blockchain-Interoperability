@@ -38,8 +38,7 @@ const UserProfileSchema = new Schema<IUserProfile>({
     required: true,
     unique: true,
     lowercase: true,
-    match: /^0x[a-fA-F0-9]{40}$/,
-    index: true
+    match: /^0x[a-fA-F0-9]{40}$/
   },
   
   bloodType: {
@@ -130,7 +129,6 @@ const UserProfileSchema = new Schema<IUserProfile>({
 });
 
 // Indexes for efficient queries
-UserProfileSchema.index({ walletAddress: 1 });
 UserProfileSchema.index({ bloodType: 1 });
 
 // Static methods

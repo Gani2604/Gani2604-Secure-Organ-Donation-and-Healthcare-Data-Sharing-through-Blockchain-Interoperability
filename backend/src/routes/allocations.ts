@@ -14,7 +14,7 @@ const router = express.Router();
  * @desc    Get allocation history with filters and pagination
  * @access  Private (Doctor, Admin)
  */
-router.get('/history', authenticate, requireRole([UserRole.DOCTOR, UserRole.ADMIN]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/history', authenticate, requireRole([UserRole.DOCTOR, UserRole.ADMIN]), async (req: AuthRequest, res: Response) => {
   try {
     const {
       patientAddress,
@@ -110,7 +110,7 @@ router.get('/history', authenticate, requireRole([UserRole.DOCTOR, UserRole.ADMI
  * @desc    Get single allocation by ID
  * @access  Private (Doctor, Admin, Patient, Donor)
  */
-router.get('/:allocationId', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/:allocationId', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     const { allocationId } = req.params;
     const userAddress = req.user?.walletAddress?.toLowerCase();
@@ -160,7 +160,7 @@ router.get('/:allocationId', authenticate, async (req: AuthRequest, res: Respons
  * @desc    Create new organ allocation
  * @access  Private (Admin only)
  */
-router.post('/', authenticate, requireRole([UserRole.ADMIN]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', authenticate, requireRole([UserRole.ADMIN]), async (req: AuthRequest, res: Response) => {
   try {
     const {
       patientAddress,
@@ -266,7 +266,7 @@ router.post('/', authenticate, requireRole([UserRole.ADMIN]), async (req: AuthRe
  * @desc    Update allocation status
  * @access  Private (Doctor, Admin)
  */
-router.put('/:allocationId/status', authenticate, requireRole([UserRole.DOCTOR, UserRole.ADMIN]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.put('/:allocationId/status', authenticate, requireRole([UserRole.DOCTOR, UserRole.ADMIN]), async (req: AuthRequest, res: Response) => {
   try {
     const { allocationId } = req.params;
     const { status, notes, cancellationReason } = req.body;
@@ -335,7 +335,7 @@ router.put('/:allocationId/status', authenticate, requireRole([UserRole.DOCTOR, 
  * @desc    Get allocation statistics summary
  * @access  Private (Doctor, Admin)
  */
-router.get('/stats/summary', authenticate, requireRole([UserRole.DOCTOR, UserRole.ADMIN]), async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/stats/summary', authenticate, requireRole([UserRole.DOCTOR, UserRole.ADMIN]), async (req: AuthRequest, res: Response) => {
   try {
     const stats = await OrganAllocation.aggregate([
       {

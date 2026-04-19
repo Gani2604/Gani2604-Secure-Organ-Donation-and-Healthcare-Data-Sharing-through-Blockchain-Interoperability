@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Upload, FileText, CheckCircle, AlertCircle, Search, User } from 'lucide-react';
 import { useWallet } from '@/hooks/useWallet';
 
 interface DoctorEHRUploadProps {
-  onSuccess: () => void;
+  onSuccess: (patientAddress: string) => void;
 }
 
 interface PatientSearchResult {
   walletAddress: string;
   name: string;
-  bloodType: string;
+  bloodType?: string;
 }
 
 const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
@@ -31,17 +31,66 @@ const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [error, setError] = useState('');
 
+  const successTimeoutRef = useRef<number | null>(null)
+
+  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+  const getAuthToken = () => localStorage.getItem('medlink_auth_token') || localStorage.getItem('token')
+
+  const loadSuggestedPatients = async () => {
+    try {
+      setIsSearching(true)
+      setError('')
+      const token = getAuthToken()
+      const res = await fetch(`${baseUrl}/api/doctor/patients/suggested`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (!res.ok) return
+      const result = await res.json()
+      if (result.success) {
+        const raw: PatientSearchResult[] = (result.data?.patients || []).map((p: any) => ({
+          walletAddress: p.walletAddress,
+          name: p.name,
+          bloodType: p.bloodType || 'N/A'
+        }))
+        const deduped: PatientSearchResult[] = Array.from(
+          new Map<string, PatientSearchResult>(raw.map((p) => [p.walletAddress, p])).values()
+        )
+        setSearchResults(deduped)
+      }
+    } finally {
+      setIsSearching(false)
+    }
+  }
+
+  useEffect(() => {
+    loadSuggestedPatients()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (successTimeoutRef.current) {
+        window.clearTimeout(successTimeoutRef.current)
+        successTimeoutRef.current = null
+      }
+    }
+  }, [])
+
   const handleSearchPatient = async () => {
     if (!searchQuery.trim()) return;
     
     try {
       setIsSearching(true);
-      const token = localStorage.getItem('token');
+      const token = getAuthToken();
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/doctor/patients/search?query=${encodeURIComponent(searchQuery)}`,
+        `${baseUrl}/api/doctor/patients/search?query=${encodeURIComponent(searchQuery)}`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
             'Content-Type': 'application/json'
           }
         }
@@ -52,28 +101,20 @@ const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
       const result = await response.json();
       
       if (result.success) {
-        setSearchResults(result.data.patients || []);
+        const raw: PatientSearchResult[] = (result.data?.patients || []).map((p: any) => ({
+          walletAddress: p.walletAddress,
+          name: p.name || 'Patient',
+          bloodType: p.bloodType || 'N/A'
+        }))
+        const deduped: PatientSearchResult[] = Array.from(
+          new Map<string, PatientSearchResult>(raw.map((p) => [p.walletAddress, p])).values()
+        )
+        setSearchResults(deduped);
       }
     } catch (err: any) {
       console.error('Search error:', err);
-      // Mock data with Indian names
-      setSearchResults([
-        {
-          walletAddress: '0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb',
-          name: 'Priya Sharma',
-          bloodType: 'A+'
-        },
-        {
-          walletAddress: '0x9876543210987654321098765432109876543210',
-          name: 'Arjun Patel',
-          bloodType: 'O-'
-        },
-        {
-          walletAddress: '0x1234567890123456789012345678901234567890',
-          name: 'Deepak Reddy',
-          bloodType: 'B+'
-        }
-      ]);
+      setError(err.message || 'Failed to search patients');
+      setSearchResults([]);
     } finally {
       setIsSearching(false);
     }
@@ -91,6 +132,11 @@ const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
       return;
     }
 
+    if (!address) {
+      setError('Please connect your wallet before uploading');
+      return;
+    }
+
     if (!diagnosis && !observations) {
       setError('Please provide diagnosis or observations');
       return;
@@ -100,6 +146,11 @@ const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
       setIsUploading(true);
       setError('');
       setUploadSuccess(false);
+
+      if (!files || files.length === 0) {
+        setError('Please select a file to upload')
+        return
+      }
 
       const medicationsList = medications
         .split(',')
@@ -111,26 +162,35 @@ const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
         .map(a => a.trim())
         .filter(a => a.length > 0);
 
-      const token = localStorage.getItem('token');
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/ehr/upload`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            patientAddress: selectedPatient.walletAddress,
-            doctorAddress: address,
-            recordType,
-            diagnosis,
-            medications: medicationsList,
-            observations,
-            allergies: allergiesList
-          })
-        }
+      const token = getAuthToken();
+
+      const form = new FormData();
+      form.append('file', files[0]);
+      form.append('patientAddress', selectedPatient.walletAddress);
+      form.append('doctorAddress', address);
+      form.append('recordType', recordType);
+      form.append('hospitalName', localStorage.getItem('doctorHospital') || 'Hospital');
+      form.append('dateOfRecord', new Date().toISOString());
+      form.append(
+        'description',
+        [
+          diagnosis ? `Diagnosis: ${diagnosis}` : '',
+          observations ? `Observations: ${observations}` : '',
+          medicationsList.length ? `Medications: ${medicationsList.join(', ')}` : '',
+          allergiesList.length ? `Allergies: ${allergiesList.join(', ')}` : ''
+        ]
+          .filter(Boolean)
+          .join('\n')
       );
+
+      const response = await fetch(`${baseUrl}/api/ehr/upload`, {
+        method: 'POST',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+          // NOTE: do NOT set Content-Type manually for FormData
+        },
+        body: form
+      });
 
       if (!response.ok) throw new Error('Failed to upload EHR');
 
@@ -138,17 +198,11 @@ const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
       
       if (result.success) {
         setUploadSuccess(true);
-        // Reset form
-        setTimeout(() => {
-          setSelectedPatient(null);
-          setDiagnosis('');
-          setMedications('');
-          setObservations('');
-          setAllergies('');
-          setFiles([]);
-          setUploadSuccess(false);
-          onSuccess();
-        }, 2000);
+        // Switch back after a short success flash; avoid state updates after unmount.
+        const patientAddress = selectedPatient.walletAddress
+        successTimeoutRef.current = window.setTimeout(() => {
+          onSuccess(patientAddress);
+        }, 800);
       }
     } catch (err: any) {
       console.error('Upload error:', err);
@@ -326,13 +380,13 @@ const DoctorEHRUpload: React.FC<DoctorEHRUploadProps> = ({ onSuccess }) => {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Attach Files (Optional)
+                Attach File <span className="text-red-500">*</span>
               </label>
               <input
                 type="file"
                 multiple
                 onChange={handleFileChange}
-                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                accept=".pdf,.jpg,.jpeg,.png,.dcm"
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
               />
               {files.length > 0 && (

@@ -46,7 +46,11 @@ exports.rateLimiter = (0, express_rate_limit_1.default)({
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => {
-        return req.path === '/health' || req.path === '/api/health';
+        if (req.path === '/health' || req.path === '/api/health')
+            return true;
+        if (/^\/api\/notifications\/0x[a-fA-F0-9]{40}\/unread-count$/.test(req.path))
+            return true;
+        return false;
     }
 });
 exports.authRateLimiter = (0, express_rate_limit_1.default)({
@@ -89,9 +93,13 @@ exports.corsOptions = {
         'Content-Type',
         'Accept',
         'Authorization',
+        'x-patient-address',
+        'X-Patient-Address',
         'X-API-Key',
         'API-Version',
-        'api-version'
+        'api-version',
+        'x-wallet-address',
+        'X-Wallet-Address'
     ],
     credentials: true,
     maxAge: 86400

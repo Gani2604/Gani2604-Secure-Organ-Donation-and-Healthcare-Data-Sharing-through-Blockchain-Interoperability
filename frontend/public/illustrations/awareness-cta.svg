@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="800" viewBox="0 0 1200 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(600 380) rotate(90) scale(360 360)">
+      <stop offset="0" stop-color="#FF3B6B" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FF3B6B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="link" x1="240" y1="380" x2="960" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3B82F6" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#0EA5E9" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#22C55E" stop-opacity="0.55"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#0F172A" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <circle cx="600" cy="380" r="360" fill="url(#glow)"/>
+
+  <!-- central heart -->
+  <g filter="url(#shadow)">
+    <path d="M600 520c-10 0-19-4-27-10-82-69-140-117-174-162-38-49-49-107-23-152 23-40 68-65 118-65 40 0 78 16 104 44 26-28 64-44 104-44 50 0 95 25 118 65 26 45 15 103-23 152-34 45-92 93-174 162-8 6-17 10-27 10z" fill="#FF3B6B"/>
+  </g>
+
+  <!-- connected people nodes (icons without faces) -->
+  <g opacity="0.9">
+    <path d="M600 380L300 260" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M600 380L900 260" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M600 380L260 500" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M600 380L940 500" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M600 380L600 170" stroke="url(#link)" stroke-width="10" stroke-linecap="round"/>
+
+    <!-- node 1 -->
+    <circle cx="300" cy="260" r="48" fill="#E0F2FE"/>
+    <circle cx="300" cy="244" r="18" fill="#7DD3FC"/>
+    <path d="M266 296c10-22 28-34 34-34h0c6 0 24 12 34 34" fill="#7DD3FC"/>
+
+    <!-- node 2 -->
+    <circle cx="900" cy="260" r="48" fill="#DCFCE7"/>
+    <circle cx="900" cy="244" r="18" fill="#86EFAC"/>
+    <path d="M866 296c10-22 28-34 34-34h0c6 0 24 12 34 34" fill="#86EFAC"/>
+
+    <!-- node 3 -->
+    <circle cx="260" cy="500" r="48" fill="#DBEAFE"/>
+    <circle cx="260" cy="484" r="18" fill="#93C5FD"/>
+    <path d="M226 536c10-22 28-34 34-34h0c6 0 24 12 34 34" fill="#93C5FD"/>
+
+    <!-- node 4 -->
+    <circle cx="940" cy="500" r="48" fill="#E0F2FE"/>
+    <circle cx="940" cy="484" r="18" fill="#7DD3FC"/>
+    <path d="M906 536c10-22 28-34 34-34h0c6 0 24 12 34 34" fill="#7DD3FC"/>
+
+    <!-- node 5 -->
+    <circle cx="600" cy="170" r="48" fill="#DCFCE7"/>
+    <circle cx="600" cy="154" r="18" fill="#86EFAC"/>
+    <path d="M566 206c10-22 28-34 34-34h0c6 0 24 12 34 34" fill="#86EFAC"/>
+  </g>
+
+  <!-- subtle circles -->
+  <circle cx="600" cy="380" r="260" stroke="#0EA5E9" stroke-opacity="0.08" stroke-width="8"/>
+  <circle cx="600" cy="380" r="190" stroke="#22C55E" stroke-opacity="0.07" stroke-width="6"/>
+</svg>

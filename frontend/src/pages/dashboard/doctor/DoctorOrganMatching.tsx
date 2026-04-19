@@ -63,31 +63,8 @@ const DoctorOrganMatching: React.FC = () => {
       setRequests(result.data || result);
     } catch (err: any) {
       console.error('Error fetching requests:', err);
-      // Mock data
-      setRequests([
-        {
-          _id: '1',
-          requestId: 'REQ-001',
-          patientId: 'PAT-123',
-          patientName: 'Anonymous Patient',
-          organType: 'KIDNEY',
-          bloodType: 'O+',
-          urgency: 'HIGH',
-          requestDate: new Date().toISOString(),
-          status: 'PENDING'
-        },
-        {
-          _id: '2',
-          requestId: 'REQ-002',
-          patientId: 'PAT-456',
-          patientName: 'Anonymous Patient',
-          organType: 'LIVER',
-          bloodType: 'A+',
-          urgency: 'CRITICAL',
-          requestDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'PENDING'
-        }
-      ]);
+      setError(err.message || 'Failed to fetch organ requests');
+      setRequests([]);
     } finally {
       setIsLoadingRequests(false);
     }
@@ -122,29 +99,8 @@ const DoctorOrganMatching: React.FC = () => {
       setMatches(result.data?.matches || result.matches || []);
     } catch (err: any) {
       console.error('Error finding matches:', err);
-      // Mock matches
-      setMatches([
-        {
-          donorId: 'DON-001',
-          bloodType: request.bloodType,
-          compatibilityScore: 95,
-          ageMatch: 'Excellent (±3 years)',
-          organQuality: 'Excellent',
-          matchExplanation: 'Perfect blood type match, age range compatible, no contraindications found.',
-          riskFactors: [],
-          location: 'Same Region'
-        },
-        {
-          donorId: 'DON-002',
-          bloodType: 'O+',
-          compatibilityScore: 85,
-          ageMatch: 'Good (±7 years)',
-          organQuality: 'Good',
-          matchExplanation: 'Compatible blood type (universal donor), good age match.',
-          riskFactors: ['Minor size mismatch'],
-          location: 'Adjacent Region'
-        }
-      ]);
+      setError(err.message || 'Failed to find matches');
+      setMatches([]);
     } finally {
       setIsLoadingMatches(false);
     }

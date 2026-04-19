@@ -54,7 +54,9 @@ contract EHRRegistry is MedLinkAccessControl {
         uint256 indexed recordId,
         address indexed patientAddress,
         address indexed uploadedBy,
-        string recordType
+        string dataHash,
+        string recordType,
+        uint256 timestamp
     );
     
     event ConsentGranted(
@@ -144,7 +146,14 @@ contract EHRRegistry is MedLinkAccessControl {
         // Log the access
         _logAccess(msg.sender, recordId, "upload");
 
-        emit EHRUploaded(recordId, _patientAddress, msg.sender, _recordType);
+        emit EHRUploaded(
+            recordId,
+            _patientAddress,
+            msg.sender,
+            _dataHash,
+            _recordType,
+            block.timestamp
+        );
     }
 
     /**
